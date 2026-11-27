@@ -36,6 +36,9 @@ component (``reg.buck``). Every config key is optional:
       "decap_via_reach_mm": 2.0,
       "via_reach_mm": 2.0,
       "overhang": {"j_pwr.j": "edge connector, overhangs by design"},
+      "lead_pad_max_width_mm": 1.0,
+      "lead_pad_min_aspect": 1.5,
+      "pad_exits": {"accept": {"u_esd.landpattern.p.2": "pair enters between"}},
       "pin_selection": {
         "amp_bus": {"starts": ["u_amp.landpattern.p.6", "r_sda.landpattern.p.2"],
                     "ends": ["u_mcu"],
@@ -78,12 +81,13 @@ capacitor's own layer) needs no via and is not judged for one.
 
 ``scope`` lists component keys. When it is set, circuitousness,
 ``narrower_than_rule``, ``loops``, ``decap_vias``, ``vias``,
-``connectivity`` and ``sanity`` cover only what has an end on a component
-in it (the component, or a pad whose key starts with it): a connection by
-its two ends, a trace by the connection it is part of, a loop by its
-``cap``, ``ic`` or ``pads``, a net by its pads, a courtyard by its
-component (an overlap when either component is in scope), and a via by
-the connection it is on or the pad it sits against. Power paths name
+``connectivity``, ``sanity`` and ``pad_exits`` cover only what has an end
+on a component in it (the component, or a pad whose key starts with it):
+a connection by its two ends, a trace by the connection it is part of, a
+loop by its ``cap``, ``ic`` or ``pads``, a net by its pads, a courtyard by
+its component (an overlap when either component is in scope), a via by
+the connection it is on or the pad it sits against, and a lead pad by its
+key. Power paths name
 their own ends and are not scoped. The output gives the scope it used.
 
 Circuitousness. A connection is a chain of routed traces on one net from a
@@ -358,6 +362,40 @@ one net too.
 ``vias_outside_board`` lists vias whose copper is not inside the outline.
 ``met`` is true when nothing fails.
 
+Pad exits (``pad_exits``). A lead pad is a surface pad whose copper is
+no wider than ``lead_pad_max_width_mm`` and at least
+``lead_pad_min_aspect`` times as long as it is wide, on a component with
+more than two pads. A two-pad chip part's pad is longer across the part
+than along it, so its ends are the part's sides: it is never a lead pad.
+An exit is a route trace on the pad's layer and net whose copper touches
+the pad and reaches past it, more than a sliver, into the 0.2 mm around
+it; a piece of a route that came back as a polygon counts as a trace. It
+leaves past an end of the long axis (``end``) or across a long side
+(``side``). A trace is read by where its centreline leaves the pad: from
+an end on the pad (inside or on the outline), the first point off it; an
+end within 1e-6 mm of the outline counts as on it. A centreline with
+both ends off the pad that passes over a pad of its own net is counted
+once, at its first crossing in the order the trace was drawn. Where only
+the trace's width touches the pad, the exit is read at the pad's nearest
+point, which is arbitrary for a trace running parallel to a long side. A
+centreline that stays on the pad is not an exit. A polygon piece has no
+centreline: it is read by the centre of its largest piece within the
+0.2 mm, so a polygon wider than the pad that leaves through its end can
+read as a side exit. A side exit runs toward another pad when a pad of
+the same component on another net lies within twice the pad's width on
+the side it leaves by: such a trace passes the next pad at less than the
+pad gap, and ``rd.issues()`` does not check trace clearance.
+``toward_neighbour`` lists each one (the pad, its net, the route, the pad
+it runs toward); ``side_only`` lists side exits with no such pad (the
+last pad of a row leaving away from it, or a neighbour on the pad's own
+net), which do not fail. ``accept`` maps a pad key to the reason its
+exits are meant: the pad is listed under ``accepted`` with the exits it
+excuses. A name that is not a lead pad, or with no reason or a reason
+that is not a string, is an error and excuses nothing. A pad joined only
+by a pour or by a via inside it has no exit and is not counted:
+``lead_pads`` counts the lead pads with an exit. ``met`` is true when
+``toward_neighbour`` and ``errors`` are empty.
+
 Pours whose fill has not come back hold their requested outline, not
 copper: they are left out of every path and listed under
 ``cannot_measure``. What the script cannot read is listed there or as a
@@ -394,11 +432,12 @@ from jitx.run.layout import RequestRejected
 from jitx.shapes.primitive import Arc, ArcPolyline, Polyline, discretize
 from jitx.stackup import Conductor, Material
 from jitx.via import Via
+from shapely.affinity import translate
 from shapely.geometry import LineString, MultiPolygon, box
 from shapely.geometry import Point as ShapelyPoint
 from shapely.geometry import Polygon as ShapelyPolygon
 from shapely.geometry.base import BaseGeometry
-from shapely.ops import polygonize, unary_union
+from shapely.ops import nearest_points, polygonize, unary_union
 from shapely.prepared import prep
 from shapely.strtree import STRtree
 
@@ -425,9 +464,13 @@ DEFAULTS: dict[str, Any] = {
     # IPC-6012, Class 2: minimum average copper plating in holes, 20 um.
     "via_plating_mm": 0.020,
     "via_reach_mm": 2.0,
+    "lead_pad_max_width_mm": 1.0,
+    "lead_pad_min_aspect": 1.5,
 }
 MIN_DISTANCE = 0.1
 END_TOLERANCE = 0.02
+# A trace end this close to a pad's outline (mm) is on the pad.
+EXIT_SNAP = 1e-6
 END_SNAP = 0.5
 CONTROL_RADIUS = 0.3
 # Annealed copper at 20 C, IEC 60028: 1/58 ohm mm^2/m, in ohm mm.
@@ -442,6 +485,10 @@ CG_MAX = 50_000
 BALANCE_TOL = 0.01
 # A layer counts as a plane when pour fills cover this share of the board.
 PLANE_SHARE = 0.5
+# Trace copper within this distance outside a lead pad says which way the
+# trace leaves it; a piece of it smaller than EXIT_AREA (mm^2) is a sliver.
+EXIT_RING = 0.2
+EXIT_AREA = 1e-4
 
 XY = tuple[float, float]
 
@@ -2448,6 +2495,205 @@ def _sanity(
     }
 
 
+_Frame = tuple[XY, XY, float, float]
+
+
+def _frame(outline: BaseGeometry) -> _Frame | None:
+    """A pad's centre, the unit vector of its long axis, and its long and
+    short sizes, from the smallest rectangle around its copper."""
+    rect = outline.minimum_rotated_rectangle
+    if not isinstance(rect, ShapelyPolygon) or rect.is_empty:
+        return None
+    ring = [(float(x), float(y)) for x, y in rect.exterior.coords]
+    a = (ring[1][0] - ring[0][0], ring[1][1] - ring[0][1])
+    b = (ring[2][0] - ring[1][0], ring[2][1] - ring[1][1])
+    la, lb = math.hypot(*a), math.hypot(*b)
+    vec, long, short = (a, la, lb) if la >= lb else (b, lb, la)
+    if short <= 0:
+        return None
+    c = rect.centroid
+    return (c.x, c.y), (vec[0] / long, vec[1] / long), long, short
+
+
+def _lead_pads(m: _Model, max_width: float, min_aspect: float) -> dict[int, _Frame]:
+    """Surface pads no wider than ``max_width`` and at least ``min_aspect``
+    times as long, on components with more than two pads, by node index."""
+    count = Counter(n.owner for n in m.nodes if n.kind == "pad" and n.owner)
+    out: dict[int, _Frame] = {}
+    for i, n in enumerate(m.nodes):
+        if n.kind != "pad" or n.hole is not None or count[n.owner] <= 2:
+            continue
+        frame = _frame(n.shape)
+        if frame and frame[3] <= max_width and frame[2] >= min_aspect * frame[3]:
+            out[i] = frame
+    return out
+
+
+def _exit_accept(spec: Any, leads: set[str], errors: list[str]) -> dict[str, str]:
+    """The ``pad_exits`` accept names that excuse their pad: a lead pad's
+    key with a reason. Every other name is an error and excuses nothing."""
+    shape = 'pad_exits: write {"accept": {"<pad key>": "<reason>"}}'
+    if not isinstance(spec, dict):
+        errors.append(shape)
+        return {}
+    accept = cast(dict[str, Any], spec).get("accept", {})
+    if not isinstance(accept, dict):
+        errors.append(shape)
+        return {}
+    out: dict[str, str] = {}
+    for key, why in cast(dict[str, Any], accept).items():
+        if key not in leads:
+            errors.append(f"pad_exits.accept: {key} is not a lead pad")
+        elif not isinstance(why, str):
+            errors.append(f"pad_exits.accept: the reason for {key} is not a string")
+        elif not why.strip():
+            errors.append(f"pad_exits.accept: {key} has no reason")
+        else:
+            out[key] = why.strip()
+    return out
+
+
+def _leaves_at(line: LineString, pad: BaseGeometry) -> XY | None:
+    """Where a trace's centreline leaves a pad's copper. With one end on the
+    pad (inside or on the outline), the first point off the pad going from
+    that end. Otherwise the first crossing of the outline in the order the
+    trace was drawn, or, when only its width touches the pad, its nearest
+    point on the pad. None when the centreline never leaves the pad."""
+    grown = pad.buffer(EXIT_SNAP, join_style="mitre")
+    if grown.covers(line):
+        return None
+    start, end = ShapelyPoint(line.coords[0]), ShapelyPoint(line.coords[-1])
+    if grown.covers(start) != grown.covers(end):
+        # Not from the crossings: an end on the outline is itself a crossing.
+        outside = line.difference(grown)
+        ends = [
+            (float(x), float(y))
+            for g in getattr(outside, "geoms", [outside])
+            if isinstance(g, LineString) and g.length > 0
+            for x, y in (g.coords[0], g.coords[-1])
+        ]
+        if ends:
+            along = sorted(ends, key=lambda q: line.project(ShapelyPoint(q)))
+            return along[0] if grown.covers(start) else along[-1]
+    crossing = line.intersection(pad.boundary)
+    points = [
+        (float(x), float(y))
+        for g in getattr(crossing, "geoms", [crossing])
+        if not g.is_empty
+        for x, y in g.coords
+    ]
+    if not points:
+        near = nearest_points(pad, line)[0]
+        return (float(near.x), float(near.y))
+    return min(points, key=lambda q: line.project(ShapelyPoint(q)))
+
+
+def _pad_exits(m: _Model, config: dict[str, Any], scope: list[str]) -> dict[str, Any]:
+    """Where each route trace leaves a lead pad: past an end of its long
+    axis, or across a long side, and then toward another pad of its part."""
+    leads = _lead_pads(
+        m, float(config["lead_pad_max_width_mm"]), float(config["lead_pad_min_aspect"])
+    )
+    errors: list[str] = []
+    accept = _exit_accept(
+        config.get("pad_exits") or {}, {m.nodes[i].key for i in leads}, errors
+    )
+    # Route copper: each trace at its width with its centreline, and each
+    # piece of a route that came back as a polygon, which has none. Pour
+    # fills are not route copper.
+    traces: list[tuple[int, int, str, BaseGeometry, LineString | None]] = []
+    for e in m.edges:
+        if len(e.points) >= 2 and e.width > 0:
+            line = LineString(e.points)
+            traces.append((e.net, e.layer, e.route, line.buffer(e.width / 2), line))
+    traces += [(p.net, p.layer, p.route, p.geom, None) for p in m.pieces if p.route]
+    tree = STRtree([t[3] for t in traces])
+    by_owner: dict[str, list[int]] = {}
+    for i, n in enumerate(m.nodes):
+        if n.kind == "pad" and n.owner:
+            by_owner.setdefault(n.owner, []).append(i)
+    counted = ends = 0
+    toward: list[dict[str, Any]] = []
+    side_only: list[dict[str, Any]] = []
+    excused: dict[str, list[dict[str, Any]]] = {}
+    for i, ((cx, cy), (ax, ay), long, short) in leads.items():
+        pad = m.nodes[i]
+        if scope and not _in_scope(pad.key, scope):
+            continue
+        reach = pad.shape.buffer(EXIT_RING)
+        ring = reach.difference(pad.shape)
+        found = False
+        for k in tree.query(reach):
+            net, layer, route, geom, line = traces[int(k)]
+            if not (
+                net in pad.nets and layer in pad.layers and geom.intersects(pad.shape)
+            ):
+                continue
+            pieces = [
+                p
+                for p in _polys(geom.intersection(ring))
+                if p.area >= EXIT_AREA and p.distance(pad.shape) <= END_TOLERANCE
+            ]
+            # A trace by where its centreline leaves the pad: one wider than
+            # the pad also covers the ring beside the long sides. A polygon
+            # piece has no centreline: its largest piece in the ring.
+            if line is not None:
+                at = _leaves_at(line, pad.shape)
+            elif pieces:
+                c = max(pieces, key=lambda p: p.area).centroid
+                at = (float(c.x), float(c.y))
+            else:
+                at = None
+            if not pieces or at is None:
+                continue
+            found = True
+            entry: dict[str, Any] = {
+                "pad": pad.key,
+                "net": m.label(net),
+                "route": route,
+            }
+            dx, dy = at[0] - cx, at[1] - cy
+            if abs(dx * ax + dy * ay) >= long / 2 - END_TOLERANCE:
+                ends += 1
+                continue
+            # Across the long axis, toward the side the trace leaves by.
+            sign = 1.0 if -dx * ay + dy * ax >= 0 else -1.0
+            nx, ny = -ay * sign * 2 * short, ax * sign * 2 * short
+            swept = unary_union([pad.shape, translate(pad.shape, nx, ny)]).convex_hull
+            # A pad on the same net is no clearance problem.
+            near = sorted(
+                (pad.shape.distance(m.nodes[j].shape), m.nodes[j].key)
+                for j in by_owner.get(pad.owner, [])
+                if j != i
+                and not m.nodes[j].nets & pad.nets
+                and m.nodes[j].shape.intersects(swept)
+            )
+            if not near:
+                side_only.append(entry)
+            elif pad.key in accept:
+                excused.setdefault(pad.key, []).append(entry | {"toward": near[0][1]})
+            else:
+                toward.append(entry | {"toward": near[0][1]})
+        counted += found
+    exits = ends + len(toward) + len(side_only) + sum(map(len, excused.values()))
+    accepted = [
+        {"pad": k, "why": why, "excused": excused.get(k, [])}
+        for k, why in sorted(accept.items())
+        if not scope or _in_scope(k, scope)
+    ]
+    return {
+        "lead_pads": counted,
+        "exits": exits,
+        "end": ends,
+        "side": exits - ends,
+        "toward_neighbour": toward,
+        "side_only": side_only,
+        "accepted": accepted,
+        "errors": errors,
+        "met": not (toward or errors),
+    }
+
+
 def _least_total(cost: list[list[float]]) -> list[int] | None:
     """The one-to-one choice of a column for every row with the least sum
     of ``cost``, as each row's column; ``math.inf`` marks a column the row
@@ -3008,6 +3254,7 @@ def run(rd: Any, config: dict[str, Any]) -> dict[str, Any]:
     connectivity = _connectivity(m, scope)
     sanity = _sanity(m, chains, dict(config.get("overhang") or {}), scope)
     pins = _pin_selection(m, config)
+    exits = _pad_exits(m, config, scope)
     cannot = [
         (
             "decoupling vias of a capacitor modelled as its own component "
@@ -3031,6 +3278,7 @@ def run(rd: Any, config: dict[str, Any]) -> dict[str, Any]:
             "outline other than courtyards and vias"
         ),
         "via barrel height in loop areas",
+        ("pad exits: a lead pad whose routes have no realized copper (not counted)"),
         (
             "IR drop and inductance: temperature rise, frequency (both are "
             "quasi-static), contact resistance, mutual inductance between "
@@ -3082,6 +3330,7 @@ def run(rd: Any, config: dict[str, Any]) -> dict[str, Any]:
             "connectivity": connectivity,
             "sanity": sanity,
             "pin_selection": pins,
+            "pad_exits": exits,
             "stale_labels": pins["stale_labels"],
         },
     )
@@ -3235,6 +3484,13 @@ def run(rd: Any, config: dict[str, Any]) -> dict[str, Any]:
                     "vias_outside_board",
                 )
             },
+        },
+        "pad_exits": {k: exits[k] for k in ("met", "lead_pads", "exits", "end", "side")}
+        | {
+            "toward_neighbour": exits["toward_neighbour"][:LIST_LIMIT],
+            "side_only_count": len(exits["side_only"]),
+            "accepted": [a["pad"] for a in exits["accepted"]][:LIST_LIMIT],
+            "errors": exits["errors"],
         },
         "stale_labels": pins["stale_labels"][:LIST_LIMIT],
         "pin_selection": {

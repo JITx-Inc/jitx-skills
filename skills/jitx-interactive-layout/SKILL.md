@@ -136,6 +136,7 @@ python <skill>/scripts/layout_placement.py audit   # no session: placement from 
 | `vias` | per pad-to-pad connection, its vias: one its ends did not need (`redundant`), or one farther than `via_reach_mm` from the end it serves (`far_from_end`); every via joined on fewer than two layers (`dangling`), and every via in a pad whose definition does not allow it (`via_in_pad`) |
 | `sanity` | parts past the board edge (except those named in `overhang`), overlapping parts, vias outside the board |
 | `pin_selection` | routed pins against the least-total selection |
+| `pad_exits` | lead-pad routes leaving across a long side toward a neighbour (`references/general-pnr.md`, Pad exits) |
 | `circuitousness`, `loops`, `decap_vias`, `power`, `power_paths` | placement and routing quality (`references/general-pnr.md`) |
 | `issues_all` | every constraint result with its margin; SI passes or fails here, never on your own estimates (`references/si-pnr.md`) |
 
@@ -173,8 +174,10 @@ and run it every batch.
 The user's changes are the brief. Treat everything they placed, moved,
 routed or deleted as fixed unless they ask otherwise.
 
-1. Start the session, run `layout_report.py`, and read
-   `changed` and the checks to see what the user did and what it broke.
+1. Restart a session that was open while the user edited (it can read
+   positions, route ends and pour pieces that are not the board's), or
+   start one. Run `layout_report.py` and read `changed` and the checks to
+   see what the user did and what it broke.
 2. Change only what was asked, plus what the request forces (a route
    blocked by a part the user moved). Do not rerun the build scripts: they
    would undo the user's work. Write a small script for the change.
@@ -201,9 +204,9 @@ Python, and `jitx-code-layout` covers reading it. Answer each:
 
 ## Done
 
-- `connectivity`, `vias` and `sanity` met; `pin_selection` met for each
-  routed pool, unmeasurable only without `route_ends`; `stale_labels`
-  empty; no blocked route.
+- `connectivity`, `vias`, `sanity` and `pad_exits` met; `pin_selection`
+  met for each routed pool, unmeasurable only without `route_ends`;
+  `stale_labels` empty; no blocked route.
 - `issues_all`: no error-severity issue and every category complete; for
   SI designs every skew, delay and loss check met with margins, and every
   differential pair coupled on its structure.
