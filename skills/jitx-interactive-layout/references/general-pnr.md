@@ -122,6 +122,10 @@ plan to a file the routing scripts read.
 - Spots: clear of other pads by the rules' clearance, of large courtyards and of
   neighbouring escapes and pair insertions, reachable without crossing
   another net. The nudger moves a via only a little; compute the spot.
+  `force=True` is for a spot a script checked clear of other pads,
+  courtyards and neighbouring escapes, with the measurement in your report
+  to the user; the centre of the via's own pad, where the definition
+  allows via-in-pad, needs no check against that pad.
   `force=True` on a pad whose via definition has no via-in-pad gives a
   blocked route.
 
@@ -364,11 +368,15 @@ Fix, in order:
    approaches from beside the pad attaches to the nearer entry point and
    can still cross the long side there. Requesting it again with `turns`
    through a point past the pad's end does not hold it to that point: the
-   route can come back on the path it had. Delete the route and `sync`,
-   give that pad a route point on its long axis past the end,
-   `route_point(pad, (x, y), layer)`, and route on from the point, so one
-   connection becomes two routes; or move the part the route goes to, so
-   it arrives along the axis.
+   route can come back on the path it had. Delete that route alone (the
+   `route` its `pad_exits` entry names) and `sync`: a pad can carry more
+   than one route, and `connectivity` stays met when a second route
+   between pads joined another way is lost. The report's `changed` lists
+   such a loss under `routes` `removed`. Then give the pad a route point
+   on its long axis past the end, `route_point(pad, (x, y), layer)`, and
+   route on from the point, so one connection becomes two routes; or move
+   the part the route goes to and route the connection again, so it
+   arrives along the axis.
 3. Moving trace ends moves what the checks measure from them: loop areas
    measured from trace ends can change with no part, via or pour moved.
    Rerun the checks after the rebuild and compare before blaming a

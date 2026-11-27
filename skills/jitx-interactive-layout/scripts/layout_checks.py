@@ -372,8 +372,8 @@ the pad and reaches past it, more than a sliver, into the 0.2 mm around
 it; a piece of a route that came back as a polygon counts as a trace. It
 leaves past an end of the long axis (``end``) or across a long side
 (``side``). A trace is read by where its centreline leaves the pad: from
-an end on the pad (inside or on the outline), the first point off it; an
-end within 1e-6 mm of the outline counts as on it. A centreline with
+an end on the pad (inside or on the outline), the first point off it; a
+point within 1e-6 mm of the outline counts as on it. A centreline with
 both ends off the pad that passes over a pad of its own net is counted
 once, at its first crossing in the order the trace was drawn. Where only
 the trace's width touches the pad, the exit is read at the pad's nearest
@@ -469,7 +469,7 @@ DEFAULTS: dict[str, Any] = {
 }
 MIN_DISTANCE = 0.1
 END_TOLERANCE = 0.02
-# A trace end this close to a pad's outline (mm) is on the pad.
+# A point of a trace this close to a pad's outline (mm) is on the pad.
 EXIT_SNAP = 1e-6
 END_SNAP = 0.5
 CONTROL_RADIUS = 0.3
