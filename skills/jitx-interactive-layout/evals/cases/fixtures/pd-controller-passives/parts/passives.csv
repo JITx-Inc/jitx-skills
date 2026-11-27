@@ -1,0 +1,9 @@
+category,mpn,manufacturer,resistance,capacitance,inductance,case,mounting,tolerance,rated_voltage_dc,type,temperature_coefficient_code,price,datasheet,max_current,self_resonant_frequency,quality_factor,material_core,max_power
+resistor,RC0402FR-071KL,Yageo,1000,,,0402,smd,0.01,50,thick_film,,,https://yageogroup.com/content/datasheet/asset/file/PYU-RC_GROUP_51_ROHS_L,,,,,0.0625
+resistor,RC0402FR-072K2L,Yageo,2200,,,0402,smd,0.01,50,thick_film,,,https://yageogroup.com/content/datasheet/asset/file/PYU-RC_GROUP_51_ROHS_L,,,,,0.0625
+resistor,RC0402FR-074K7L,Yageo,4700,,,0402,smd,0.01,50,thick_film,,,https://yageogroup.com/content/datasheet/asset/file/PYU-RC_GROUP_51_ROHS_L,,,,,0.0625
+resistor,RC0402FR-075K1L,Yageo,5100,,,0402,smd,0.01,50,thick_film,,,https://yageogroup.com/content/datasheet/asset/file/PYU-RC_GROUP_51_ROHS_L,,,,,0.0625
+resistor,RC0402FR-0710KL,Yageo,10000,,,0402,smd,0.01,50,thick_film,,,https://yageogroup.com/content/datasheet/asset/file/PYU-RC_GROUP_51_ROHS_L,,,,,0.0625
+capacitor,CL05B104KO5NNNC,Samsung Electro-Mechanics,,0.0000001,,0402,smd,0.1,16,ceramic,X7R,,https://product.samsungsem.com/mlcc/CL05B104KO5NNN.do,,,,,
+capacitor,CL05B104KB5NNNC,Samsung Electro-Mechanics,,0.0000001,,0402,smd,0.1,50,ceramic,X7R,,https://product.samsungsem.com/mlcc/CL05B104KB5NNN.do,,,,,
+capacitor,CL10B105KO8NNNC,Samsung Electro-Mechanics,,0.000001,,0603,smd,0.1,16,ceramic,X7R,,https://product.samsungsem.com/mlcc/CL10B105KO8NNN.do,,,,,
