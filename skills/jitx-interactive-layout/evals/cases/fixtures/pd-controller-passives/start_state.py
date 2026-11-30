@@ -98,13 +98,49 @@ def _bottom(c: Any) -> list[tuple[str, Any, Pt, Any, Pt]]:
     return [
         ("VBUS", c.j1.VBUS, (12.0, -8.89), c.c_vbus_in.p1, (x - 1.25, y + 4.5)),
         ("VCCD", c.c_vccd.p1, (x + 7.95, y - 2.4), u.VCCD, (x - 2.65, y - 1.4)),
-        ("VDDD bulk", c.c_vddd_bulk.p1, (x + 7.95, y + 0.03), u.VDDD, (x - 2.9, y + 0.75)),
-        ("VDDD pull-ups", c.r_isnk_up.p1, (x + 7.65, y + 4.2), c.c_vddd_bulk.p1, (x + 7.95, y + 0.03)),
-        ("VBUS_MIN dn", c.r_vmin_dn.p1, (x + 4.1, y + 4.7), u.VBUS_MIN, (x - 1.25, y - 3.0)),
-        ("VBUS_MIN up", c.r_vmin_up.p2, (x - 3.25, y + 3.2), u.VBUS_MIN, (x - 1.25, y - 3.0)),
-        ("FET_EN", c.r_fet_en.p1, (x + 3.2, y + 2.9), u.VBUS_FET_EN, (x - 0.25, y - 3.0)),
+        (
+            "VDDD bulk",
+            c.c_vddd_bulk.p1,
+            (x + 7.95, y + 0.03),
+            u.VDDD,
+            (x - 2.9, y + 0.75),
+        ),
+        (
+            "VDDD pull-ups",
+            c.r_isnk_up.p1,
+            (x + 7.65, y + 4.2),
+            c.c_vddd_bulk.p1,
+            (x + 7.95, y + 0.03),
+        ),
+        (
+            "VBUS_MIN dn",
+            c.r_vmin_dn.p1,
+            (x + 4.1, y + 4.7),
+            u.VBUS_MIN,
+            (x - 1.25, y - 3.0),
+        ),
+        (
+            "VBUS_MIN up",
+            c.r_vmin_up.p2,
+            (x - 3.25, y + 3.2),
+            u.VBUS_MIN,
+            (x - 1.25, y - 3.0),
+        ),
+        (
+            "FET_EN",
+            c.r_fet_en.p1,
+            (x + 3.2, y + 2.9),
+            u.VBUS_FET_EN,
+            (x - 0.25, y - 3.0),
+        ),
         ("FET_EN_R", c.r_fet_en.p2, (x + 6.0, y + 2.9), c.j1.FET_EN, (12.0, -3.81)),
-        ("ISNK up", c.r_isnk_up.p2, (x + 6.75, y + 2.2), c.r_isnk_dn.p1, (x + 9.9, y - 2.1)),
+        (
+            "ISNK up",
+            c.r_isnk_up.p2,
+            (x + 6.75, y + 2.2),
+            c.r_isnk_dn.p1,
+            (x + 9.9, y - 2.1),
+        ),
     ]
 
 
