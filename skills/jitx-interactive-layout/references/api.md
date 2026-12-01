@@ -157,7 +157,8 @@ pair_point(origin_control, (x, y), rotation, layer, *, turns=None,
 
 - `pair_insertion` is where the p and n traces from their pads merge into a
   coupled pair; at rotation 0 the coupled side points along +x. `invert`
-  swaps the sides when the traces would otherwise cross. Where the pair
+  places it with its sides swapped, for when the traces would otherwise
+  cross. Where the pair
   leaves its pads through vias (a via-in-pad BGA routed on an inner layer),
   the endpoints are the two vias: the pads are refused on that layer.
 - `drop_pair_insertion` places it next to the pads, between them and pointing
@@ -173,6 +174,23 @@ pair_point(origin_control, (x, y), rotation, layer, *, turns=None,
   takes no `invert`.
 - The invert state of insertions on pin-assigned pairs is not tracked when
   the assignment re-solves, so P and N can swap. Re-read after a re-solve.
+- Invert is spatial: nothing stores it, so do not check polarity by reading
+  `control_point.invert` (after the session recaptures, a swapped
+  insertion reads False). Inspect the legs instead. For each route whose
+  `source` or `destination` is the insertion's `uncoupled.p` or
+  `uncoupled.n` (match by `id()`), take its trace's two end points (an
+  `ArcPolyline`'s first and last elements; an `Arc`'s end is
+  `center + radius` at `start` and at `start + arc` degrees) in the
+  insertion's frame: subtract its position, rotate by minus its rotation.
+  The leg's pad end and its insertion end sit on the same side of the
+  insertion's axis (same sign of local y) when the sides are right. A leg
+  whose ends are on opposite sides crosses over: the insertion is swapped.
+  Both legs can read routed either way.
+- After a `sync`, check that the handle's `control_point` is not None
+  before continuing from it. An insertion can be accepted (key and routes
+  returned) and then lost, and `pair_point` from it is refused with
+  `unknown-endpoint`. Place it again with the other `invert`, then inspect
+  the legs as above and correct the sides with `update_control`.
 
 ### region
 
@@ -255,6 +273,10 @@ sync(timeout=None) -> bool
   after it in its link container (`_Links__session.routes.<n>`): before
   the next delete, read the report again or select by net and end pads.
 - Each update refuses a call that would change nothing.
+- `update_control(control, invert=True)` swaps a pair insertion's sides on
+  every call, so a second call undoes the first, and `invert=False` alone
+  raises `ValueError`. Inspect the legs (Differential pairs, above) before
+  and after a swap; never re-apply it to set a polarity.
 - `sync` waits until background routing and checks settle; False means it
   timed out.
 

@@ -49,7 +49,8 @@ Work around these and say where they affected the result.
   and your chosen pads, or after restarting, not from those labels.
 - One copy of a thing loaded at a time: a second load breaks the
   session's Python state. If `exec` starts failing unexplained, restart the
-  session.
+  session. A failure that a restart and this skill do not explain:
+  `jitx-bug-report`.
 - A large batch can stall the session long enough that its connection
   drops: a batch of a thousand or more deletes can do this, and every
   `exec` after it fails with `message could not be delivered`. Send large work
@@ -76,7 +77,9 @@ jitx design session --stop my_pkg.main.MyDesign
   (base `jitx` skill, Visualizers), unless you or the caller that
   delegated the layout already opened one. Leave it open when you finish.
 - `exec` fails with `message could not be delivered` until the session is
-  up: retry for a minute, then read `.jitx/session.log`.
+  up. A small design comes up in seconds; a large one, such as a board with
+  a thousand-ball BGA, can take over two minutes. Retry every 5 s for a few minutes, longer as the
+  design grows, then read `.jitx/session.log`.
 - Place the circuit before its parts. A component inside a circuit with
   no placement of its own (`.at(floating=True)`) has no frame for its
   position, and its placement is lost when the session restarts. Give
@@ -89,6 +92,12 @@ jitx design session --stop my_pkg.main.MyDesign
   report. The return value prints as JSON; keep it small.
 - `exec` does not put the script's folder on the import path; add it with
   `sys.path.insert`.
+- Write `def main(rd)`: `exec` runs a sync function in a worker thread
+  with a blocking `rd`, and the session's event loop, which carries its
+  connection to the runtime, keeps running meanwhile. An `async def
+  main(rd)` runs on that event loop itself, so nothing else there runs
+  until it awaits: await between long steps (`await asyncio.sleep(0)`
+  between pieces of long computation).
 
 ## Requests
 
