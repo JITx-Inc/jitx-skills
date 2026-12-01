@@ -9,7 +9,7 @@ Write a short report, show it to the user, and file it only on their answer.
 
 ## First, rule out the known causes
 
-The skill that owns the failure may already explain it: the base `jitx` skill for builds, the runtime and version mismatches (Running designs, Supported versions); `jitx-interactive-layout` for sessions, blocked routes and lost connections (Session, Limitations); `jitx-code-layout` for copper that did not realize. If its fix works, there is nothing to report. With no project in reach to check, ask the user which of those they already tried.
+The skill that owns the failure may already explain it: the base `jitx` skill for builds, the runtime and version mismatches (Running designs, Supported versions); `jitx-interactive-layout` for sessions, blocked routes and lost connections (Session, Limitations); `jitx-code-layout` for copper that did not realize. If its fix works, there is nothing to report. With no project in reach to check, ask the user whether they already checked that the build is current, that the runtime is running at jitx's version, and that the session had finished starting.
 
 ## The report
 
@@ -29,7 +29,7 @@ Versions: jitx <jitx --version>, runtime <"version" from jitx runtime introspect
 - Type: behaviour that contradicts the documentation or the docstring is a bug. Behaviour that matches them and is still in the way is a feature request.
 - Description: no source-code tour, run counts, history or theories. For example: "Looking up the pins of each port in the schematic reverse flow takes so long on large components that the interactive session disconnects on a timeout."
 - Reproduce: cut the project down to what still shows the failure, run it once more, and paste what that run printed. With no project in reach, write the user's own steps as they gave them.
-- Fill each field from the conversation or from a command you ran. Ask the user for what is left, in the same message as the bundle question below. A report you show or file carries no placeholder and no notes about your own process.
+- Fill each field from the conversation or from a command you ran. Ask the user for what is left, in the same message as the bundle question below; never invent it. A report you show or file carries no placeholder and no notes about your own process.
 
 ## The bundle
 
@@ -43,7 +43,7 @@ Always offer a bundle. In one message, show the report, say in a sentence what a
 
 The message says that uploading a bundle is not an ITAR-compliant process, and that the report text is sent to JITX in every choice.
 
-Only the user's answer to this message counts, also when they agreed to a bundle or to filing earlier in the conversation. Until they answer, run no `jitx support` command except with `--help`. Then file with the flags of their choice:
+Only the user's answer to this message counts, also when they agreed to a bundle or to filing earlier in the conversation. Until they answer, run no `jitx support` command except with `--help`. File only report text the user has seen: when their answer adds or changes a fact, put it in, show the finished report, and file on their yes to that text; the bundle choice they gave stands. File with the flags of their choice:
 
 ```bash
 jitx support request --title "<title>" --description-stdin --yes < report.txt
@@ -53,4 +53,4 @@ jitx support request --title "<title>" --description-stdin --yes < report.txt
 
 ## Older jitx
 
-If `jitx support request --help` does not offer `--submit`, or there is no `jitx support`, run no `jitx support` command at all, because that `jitx` can upload a bundle without asking: give the user the report text to send to JITX support themselves.
+If `jitx support request --help` does not list all of `--submit`, `--project`, `--description-stdin` and `--yes`, or there is no `jitx support`, run no `jitx support` command at all, because that `jitx` can upload a bundle without asking: give the user the report text to send to JITX support themselves.

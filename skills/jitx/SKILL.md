@@ -106,7 +106,7 @@ jitx runtime status | grep -q reachable || jitx runtime start --background
 | Export | `jitx design export <plugin> <module.path.DesignClass>` |
 | Script the open layout | `jitx design session <design> > .jitx/session.log 2>&1 &`, then `jitx design exec <design> script.py` (runs `main(design)`; paths start `root.`). Until the session is up, exec fails with `message could not be delivered`: retry every 5 s for a few minutes, longer for a large design (`jitx-interactive-layout`, Session). Then, or on a traceback, report what `.jitx/session.log` says. End with `jitx design session --stop <design>` |
 | Dependencies | `jitx project dependencies check` |
-| Support | `jitx support bundle` / `jitx support request` (sends data to JITX: ask first). A failure no skill explains: `jitx-bug-report` |
+| Support | `jitx support bundle` builds a diagnostics bundle and uploads it only with `--submit`; `jitx support request` sends the report text to JITX. Ask first. A failure no skill explains: `jitx-bug-report` |
 
 `jitx --format json <command>` gives JSON.
 
