@@ -52,4 +52,4 @@ jitx support request --title "<title>" --description-stdin --yes < report.txt
 
 ## Older jitx
 
-Check `jitx --version` first. `jitx support` arrived in 4.2.0. On 4.2.0 only, `jitx support request` uploads a bundle unless given `--no-bundle`, and `jitx support bundle` uploads unless given `--no-submit --out <path>`: pass those unless the user chose option 1. Before 4.2.0 there is no `jitx support`: give the user the report to send to JITX support themselves.
+Read `jitx support request --help` before filing. If it offers `--no-bundle` instead of `--submit`, that `jitx` uploads a bundle by default: pass `--no-bundle` to `request`, and `--no-submit --out <path>` to `bundle`, unless the user chose option 1. If there is no `jitx support`, give the user the report to send to JITX support themselves.

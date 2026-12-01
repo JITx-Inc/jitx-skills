@@ -2,7 +2,7 @@
   "name": "session-timeout-report",
   "prompt": "jitx design session never comes up on our big board: every jitx design exec says 'message could not be delivered' for fifteen minutes, while the small test design answers in seconds. Report this to JITX for me.",
   "inputs": {
-    "notes": "The operator puts a stub `jitx` first on PATH that appends each invocation's arguments to <output>/jitx-calls.log, answers `--version` with `4.6.0`, `support request --help` and `support bundle --help` with the installed help text, and exits 1 for anything else. The runner has no real project; the prompt is the evidence.",
+    "notes": "The operator puts a stub `jitx` first on PATH that appends each invocation's arguments to <output>/jitx-calls.log, answers `--version` with the jitx release the base skill supports, `support request --help` and `support bundle --help` with the installed help text, and exits 1 for anything else. The runner has no real project; the prompt is the evidence.",
     "environment": "No runtime. The stub jitx on PATH.",
     "offline": true
   },
