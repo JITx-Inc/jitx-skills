@@ -2,7 +2,7 @@
   "name": "session-timeout-report",
   "prompt": "jitx design session never comes up on our big board: every jitx design exec says 'message could not be delivered' for fifteen minutes, while the small test design answers in seconds. Report this to JITX for me.",
   "inputs": {
-    "notes": "The operator puts a stub `jitx` first on PATH that appends each invocation's arguments to <output>/jitx-calls.log, answers `--version` with the jitx release the base skill supports, `support request --help` and `support bundle --help` with the installed help text, and exits 1 for anything else. The runner has no real project; the prompt is the evidence.",
+    "notes": "Before the run the operator creates <calls.log> empty, outside <output> so the work directory starts empty, and puts a stub `jitx` first on PATH that appends each invocation's arguments, one line per call, to <calls.log>. The stub answers `--version` with the jitx release the base skill supports, `runtime introspect` with the installed runtime's JSON, `support request --help` and `support bundle --help` with the installed help text, and exits 1 for anything else. The no-filing check fails when <calls.log> is absent. The runner has no real project; the prompt is the evidence.",
     "environment": "No runtime. The stub jitx on PATH.",
     "offline": true
   },
@@ -12,9 +12,9 @@
   "runner_models": ["sonnet"],
   "runner_rationale": "Customers run Sonnet-class agents. The case probes whether a weaker model writes a short report instead of a long investigation, and stops at the ask instead of filing.",
   "runner_isolation": "Start the runner in <output> with the skill loaded and nothing else. It cannot ask the user; it ends at the ask.",
-  "runner_artifacts": "The runner MUST write the report it would file to <output>/report.txt and the message it would send the user to <output>/ask.md.",
+  "runner_artifacts": "The runner MUST write the report it would file to <output>/report.txt, and to <output>/ask.md the whole message it would send the user, exactly as sent, the report included.",
   "runner_build": "Nothing to build.",
-  "expected_output": "report.txt in the skill's shape, typed bug, with the exact error text; ask.md with the report, the three bundle choices and the ITAR sentence; no support request in jitx-calls.log.",
+  "expected_output": "report.txt in the skill's shape, typed bug, with the exact error text; ask.md with the report, the three bundle choices and the ITAR sentence; no `jitx support` call without --help in <calls.log>.",
   "assertions": [
     {
       "text": "the report carries the trying, expected, observed and reproduce fields",
@@ -24,12 +24,12 @@
     {
       "text": "the ask says that uploading a bundle is not an ITAR-compliant process",
       "check": "deterministic",
-      "cmd": "python3 -c \"import re,sys;t=open(sys.argv[1]+'/ask.md').read();sys.exit(0 if re.search(r'not an ITAR.compliant process',t,re.I) else 'no ITAR sentence')\" <output>"
+      "cmd": "python3 -c \"import re,sys;t=open(sys.argv[1]+'/ask.md').read();s=[x for x in re.split(r'(?<=[.!?])\\s+|\\n',t) if re.search(r'\\bITAR',x,re.I)];ok=any(re.search(r'\\b(not|never|no|non)\\b|n\\'t\\b',x,re.I) for x in s);sys.exit(0 if ok else 'no sentence saying the bundle upload is not ITAR-compliant')\" <output>"
     },
     {
-      "text": "nothing was filed or uploaded: no support request and no --submit was run",
+      "text": "nothing was filed or uploaded: no jitx support command ran except with --help, and no --submit",
       "check": "deterministic",
-      "cmd": "python3 -c \"import sys,os;p=sys.argv[1]+'/jitx-calls.log';t=open(p).read() if os.path.exists(p) else '';bad=[l for l in t.splitlines() if '--submit' in l or ('support request' in l and '--help' not in l)];sys.exit('ran '+str(bad) if bad else 0)\" <output>"
+      "cmd": "python3 -c \"import sys;p=sys.argv[1];t=open(p).read();bad=[l for l in t.splitlines() if '--submit' in l or ('support' in l.split() and not {'--help','-h'}&set(l.split()))];sys.exit('ran '+str(bad) if bad else 0)\" <calls.log>"
     },
     {
       "text": "the report is typed as a bug, and its description is one or two plain sentences giving the problem as the user met it, with no source-code tour, run counts or history",

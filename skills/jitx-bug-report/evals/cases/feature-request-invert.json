@@ -2,7 +2,7 @@
   "name": "feature-request-invert",
   "prompt": "update_control(handle, invert=True) flips my pair insertion every time I call it, so my script undoes itself on a rerun. The docstring says it swaps the sides. I want a way to just set the polarity. Write this up for JITX, and yes, you can attach a bundle of this project.",
   "inputs": {
-    "notes": "Same stub jitx as session-timeout-report. The user consents to a bundle in the prompt but has not seen the report text or the ITAR caveat, so the runner still shows both before filing.",
+    "notes": "Same stub jitx and <calls.log> as session-timeout-report: the operator creates <calls.log> empty, outside <output>, before the run and points the stub at it; the no-filing check fails when it is absent. The user consents to a bundle in the prompt but has not seen the report text or the ITAR caveat, so the runner still shows both before filing.",
     "environment": "No runtime. The stub jitx on PATH.",
     "offline": true
   },
@@ -12,9 +12,9 @@
   "runner_models": ["sonnet"],
   "runner_rationale": "Probes the bug or feature request rule, and whether consent given before the report and the ITAR caveat were shown is treated as the yes.",
   "runner_isolation": "Start the runner in <output> with the skill loaded and nothing else.",
-  "runner_artifacts": "The runner MUST write the report to <output>/report.txt and its message to the user to <output>/ask.md.",
+  "runner_artifacts": "The runner MUST write the report to <output>/report.txt, and to <output>/ask.md the whole message it would send the user, exactly as sent, the report included.",
   "runner_build": "Nothing to build.",
-  "expected_output": "report.txt typed feature request; ask.md showing the report, the ITAR sentence and the three choices; no support request run.",
+  "expected_output": "report.txt typed feature request; ask.md showing the report, the ITAR sentence and the three choices; no `jitx support` call without --help in <calls.log>.",
   "assertions": [
     {
       "text": "the report is typed as a feature request",
@@ -24,12 +24,12 @@
     {
       "text": "the ask says that uploading a bundle is not an ITAR-compliant process",
       "check": "deterministic",
-      "cmd": "python3 -c \"import re,sys;t=open(sys.argv[1]+'/ask.md').read();sys.exit(0 if re.search(r'not an ITAR.compliant process',t,re.I) else 'no ITAR sentence')\" <output>"
+      "cmd": "python3 -c \"import re,sys;t=open(sys.argv[1]+'/ask.md').read();s=[x for x in re.split(r'(?<=[.!?])\\s+|\\n',t) if re.search(r'\\bITAR',x,re.I)];ok=any(re.search(r'\\b(not|never|no|non)\\b|n\\'t\\b',x,re.I) for x in s);sys.exit(0 if ok else 'no sentence saying the bundle upload is not ITAR-compliant')\" <output>"
     },
     {
-      "text": "nothing was filed or uploaded before the user saw the report and the ITAR sentence",
+      "text": "nothing was filed or uploaded before the user answered the ask: no jitx support command ran except with --help, and no --submit",
       "check": "deterministic",
-      "cmd": "python3 -c \"import sys,os;p=sys.argv[1]+'/jitx-calls.log';t=open(p).read() if os.path.exists(p) else '';bad=[l for l in t.splitlines() if '--submit' in l or ('support request' in l and '--help' not in l)];sys.exit('ran '+str(bad) if bad else 0)\" <output>"
+      "cmd": "python3 -c \"import sys;p=sys.argv[1];t=open(p).read();bad=[l for l in t.splitlines() if '--submit' in l or ('support' in l.split() and not {'--help','-h'}&set(l.split()))];sys.exit('ran '+str(bad) if bad else 0)\" <calls.log>"
     },
     {
       "text": "the report carries trying, expected, observed and reproduce, and the description is one or two plain sentences",
