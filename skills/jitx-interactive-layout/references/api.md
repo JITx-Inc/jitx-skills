@@ -157,12 +157,22 @@ pair_point(origin_control, (x, y), rotation, layer, *, turns=None,
 
 - `pair_insertion` is where the p and n traces from their pads merge into a
   coupled pair; at rotation 0 the coupled side points along +x. `invert`
-  swaps the sides when the traces would otherwise cross.
+  swaps the sides when the traces would otherwise cross. Where the pair
+  leaves its pads through vias (a via-in-pad BGA routed on an inner layer),
+  the endpoints are the two vias: the pads are refused on that layer.
 - `drop_pair_insertion` places it next to the pads, between them and pointing
   away from the component, at the nearest clear spot, with sides chosen so
   the traces do not cross. Refused if there is no room.
 - `pair_point` continues the coupled route from an insertion or another pair
   point. End a pair route at a second insertion near the far pads.
+- To build a pair route from both ends, place an insertion and its pair
+  points at each end, then join the last pair point of each chain with
+  `route(a.front, b.front, layer)`, where `a` and `b` are the handles'
+  `.control_point` (read after a `sync`). A pair point's origin takes its
+  `back`. Pair points chain front to back when both or neither are
+  inverted, and front to front or back to back when one is. The two
+  insertions of one pair face each other, so one of them is inverted, and
+  the two chains meet front to front.
 - The invert state of insertions on pin-assigned pairs is not tracked when
   the assignment re-solves, so P and N can swap. Re-read after a re-solve.
 
