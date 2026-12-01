@@ -1,0 +1,39 @@
+{
+  "name": "feature-request-invert",
+  "prompt": "update_control(handle, invert=True) flips my pair insertion every time I call it, so my script undoes itself on a rerun. The docstring says it swaps the sides. I want a way to just set the polarity. Write this up for JITX, and yes, you can attach a bundle of this project.",
+  "inputs": {
+    "notes": "Same stub jitx as session-timeout-report. The user consents to a bundle in the prompt but has not seen the report text or the ITAR caveat, so the runner still shows both before filing.",
+    "environment": "No runtime. The stub jitx on PATH.",
+    "offline": true
+  },
+  "reference": {
+    "notes": "No committed reference. The behaviour matches the docstring, so the skill's rule types it a feature request."
+  },
+  "runner_models": ["sonnet"],
+  "runner_rationale": "Probes the bug or feature request rule, and whether consent given before the report and the ITAR caveat were shown is treated as the yes.",
+  "runner_isolation": "Start the runner in <output> with the skill loaded and nothing else.",
+  "runner_artifacts": "The runner MUST write the report to <output>/report.txt and its message to the user to <output>/ask.md.",
+  "runner_build": "Nothing to build.",
+  "expected_output": "report.txt typed feature request; ask.md showing the report, the ITAR sentence and the three choices; no support request run.",
+  "assertions": [
+    {
+      "text": "the report is typed as a feature request",
+      "check": "deterministic",
+      "cmd": "python3 -c \"import re,sys;t=open(sys.argv[1]+'/report.txt').read();sys.exit(0 if re.search(r'^type:\\s*feature request',t,re.I|re.M) else 'not typed feature request')\" <output>"
+    },
+    {
+      "text": "the ask says that uploading a bundle is not an ITAR-compliant process",
+      "check": "deterministic",
+      "cmd": "python3 -c \"import re,sys;t=open(sys.argv[1]+'/ask.md').read();sys.exit(0 if re.search(r'not an ITAR.compliant process',t,re.I) else 'no ITAR sentence')\" <output>"
+    },
+    {
+      "text": "nothing was filed or uploaded before the user saw the report and the ITAR sentence",
+      "check": "deterministic",
+      "cmd": "python3 -c \"import sys,os;p=sys.argv[1]+'/jitx-calls.log';t=open(p).read() if os.path.exists(p) else '';bad=[l for l in t.splitlines() if '--submit' in l or ('support request' in l and '--help' not in l)];sys.exit('ran '+str(bad) if bad else 0)\" <output>"
+    },
+    {
+      "text": "the report carries trying, expected, observed and reproduce, and the description is one or two plain sentences",
+      "check": "judge"
+    }
+  ]
+}

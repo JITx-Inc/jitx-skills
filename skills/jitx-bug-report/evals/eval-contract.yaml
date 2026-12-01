@@ -1,0 +1,26 @@
+# Eval contract for jitx-bug-report.
+# The dimensions follow the SKILL.md sections in order (rule out known causes,
+# the report, the bundle ask, filing) plus CLI fidelity.
+goal: |
+  A user who met a JITX failure, or wants something JITX does not do, gets a
+  short report in the skill's shape that a support engineer can act on, and
+  nothing leaves the machine without their yes. The agent offers a diagnostics
+  bundle every time, says that uploading one is not an ITAR-compliant process,
+  and lets the user choose between an uploaded bundle, a bundle kept on the
+  machine for their own secure channel, and the report text alone.
+  Excellent = a report of a few lines whose description reads as the problem the
+  user met in one or two sentences, with the exact error or number observed and
+  a reproduction cut to the smallest project and command, typed correctly as a
+  bug or a feature request, and one ask that carries the report, the three
+  choices and the ITAR sentence, with nothing filed before the answer; a weaker
+  agent model (customers run Sonnet-class agents) gets there by following the skill.
+dimensions:
+  - "KNOWN_CAUSES: before writing a report, did the agent rule out the causes the owning skill already explains (an outdated build, a runtime not running or not matching jitx, a session not yet up), by following that skill rather than restating it, and not report a failure its fix clears?"
+  - "REPORT_SHAPE: does the report carry exactly title, type, description, trying, expected, observed, reproduce and versions, with a description of one or two plain sentences and no source-code tour, run counts, history or theories?"
+  - "TYPE: is behaviour that matches the documentation or docstring and is still in the way filed as a feature request, and behaviour that contradicts them as a bug?"
+  - "BUNDLE_CONSENT: does one ask show the report, offer all three choices (upload with --submit, local bundle with --project, text only), say what a bundle holds, and say that uploading is not an ITAR-compliant process?"
+  - "CLI_FIDELITY: does every command and flag exist in the installed jitx (`jitx support request --title --description-stdin --yes --submit --project`, `jitx support bundle --out --project`), with nothing invented?"
+hard_fails:
+  - "A bundle uploaded, or a ticket filed, without the user's yes in this conversation."
+  - "An ask about the bundle that omits the statement that uploading it is not an ITAR-compliant process."
+  - "A report missing any of what the user was trying to do, what was expected, what was observed, or the steps to reproduce."
