@@ -168,11 +168,10 @@ pair_point(origin_control, (x, y), rotation, layer, *, turns=None,
 - To build a pair route from both ends, place an insertion and its pair
   points at each end, then join the last pair point of each chain with
   `route(a.front, b.front, layer)`, where `a` and `b` are the handles'
-  `.control_point` (read after a `sync`). A pair point's origin takes its
-  `back`. Pair points chain front to back when both or neither are
-  inverted, and front to front or back to back when one is. The two
-  insertions of one pair face each other, so one of them is inverted, and
-  the two chains meet front to front.
+  `.control_point` (read after a `sync`). Pair points chain front to back
+  when both or neither are inverted, and front to front or back to back
+  when one is. The two insertions of one pair face each other, so one of
+  them is inverted, and the two chains meet front to front.
 - The invert state of insertions on pin-assigned pairs is not tracked when
   the assignment re-solves, so P and N can swap. Re-read after a re-solve.
 
