@@ -1103,87 +1103,234 @@ def _to_board(
     )
 
 
-class PairSides(unittest.TestCase):
-    """`_pair_side_verdict` on legs whose crossing is known by construction.
+Pt = tuple[float, float]
 
-    Each test places a pad end and an insertion end per leg. A leg pair is
-    uncrossed when the leg whose pad lies further toward +y across the
-    insertion's axis also ends on the +y side at the insertion, and crossed
-    when the insertion ends are exchanged. Insertion ends sit 0.1 either
-    side of the axis, 0.05 behind the insertion's origin.
+
+def _route(
+    source: object,
+    destination: object,
+    shapes: list[list[Pt]] | list[Any],
+    routed: bool | None = True,
+) -> tuple[Any, Any]:
+    """A route as `rd.query(Route)` yields it: (its tree trace, the route).
+    Each entry of ``shapes`` is a centreline's points, or a jitx shape."""
+    from jitx.shapes import Shape
+    from jitx.shapes.primitive import ArcPolyline
+    from jitx.transform import IDENTITY
+
+    built = [
+        x if isinstance(x, Shape) else Shape(ArcPolyline(0.1, x), IDENTITY)
+        for x in shapes
+    ]
+    status = None if routed is None else SimpleNamespace(routed=routed)
+    route = SimpleNamespace(
+        source=source,
+        destination=destination,
+        status=status,
+        traces=[SimpleNamespace(shapes=built)],
+    )
+    return SimpleNamespace(transform=IDENTITY, path=["route"]), route
+
+
+class PairSides(unittest.TestCase):
+    """`pair_sides` on legs whose crossing is known by construction.
+
+    The states are the rule this check is built to: with ``s`` the distance
+    between the two insertion ends, the copper decides the sides only when
+    each leg's far end lies behind both insertion ends along the
+    insertion's axis by at least ``s`` and neither far end is closer than
+    ``s`` to the other leg's straight connection (far end to insertion end);
+    otherwise ``undetermined``. Inside that, ``swapped`` when the two
+    straight connections intersect and ``sides_right`` when they do not.
+    A leg with no route or not routed is ``legs_missing``.
+
+    Unless a test says otherwise the insertion is at (1.2, 0) at 0 degrees,
+    its p and n ends 0.1 either side of the axis and 0.05 behind the
+    origin, so ``s`` is 0.2, and the pads are at (0, 0.5) and (0, -0.5).
     """
 
-    def verdict(
-        self,
-        origin: tuple[float, float],
-        deg: float,
-        legs: list[tuple[tuple[float, float], tuple[float, float]] | None],
-    ) -> str:
-        return str(lc._pair_side_verdict(origin, deg, legs)["state"])
+    ORIGIN = (1.2, 0.0)
+    UP, DOWN = (1.15, 0.1), (1.15, -0.1)
+    P_PAD, N_PAD = (0.0, 0.5), (0.0, -0.5)
 
-    def test_axis_between_the_pads(self) -> None:
-        o = (1.2, 0.0)
-        p_pad, n_pad = (0.0, 0.5), (0.0, -0.5)
-        up, down = (1.15, 0.1), (1.15, -0.1)
-        self.assertEqual(
-            self.verdict(o, 0.0, [(p_pad, up), (n_pad, down)]), "sides_right"
+    def row(
+        self,
+        p_shapes: list[list[Pt]] | list[Any] | None,
+        n_shapes: list[list[Pt]] | list[Any] | None,
+        origin: Pt = ORIGIN,
+        deg: float = 0.0,
+        p_routed: bool | None = True,
+        n_routed: bool | None = True,
+    ) -> dict[str, Any]:
+        from jitx.transform import IDENTITY, Transform
+
+        p_end, n_end, pad = object(), object(), object()
+        cp = SimpleNamespace(
+            transform=Transform(origin, deg),
+            uncoupled=SimpleNamespace(p=p_end, n=n_end),
         )
-        self.assertEqual(self.verdict(o, 0.0, [(p_pad, down), (n_pad, up)]), "swapped")
+        routes = []
+        if p_shapes is not None:
+            routes.append(_route(p_end, pad, p_shapes, p_routed))
+        if n_shapes is not None:
+            routes.append(_route(pad, n_end, n_shapes, n_routed))
+        trace = SimpleNamespace(transform=IDENTITY, path=["ins"])
+        return lc._pair_row("ins", trace, cp, routes, {id(pad): "pad"})
+
+    def state(self, *args: Any, **kw: Any) -> str:
+        return str(self.row(*args, **kw)["state"])
+
+    def test_straight_connections_cross(self) -> None:
+        # P's pad above the axis ends below it, N's the other way: the two
+        # segments cross at the axis. With the insertion ends exchanged
+        # each leg stays on its own side.
+        self.assertEqual(
+            self.state([[self.P_PAD, self.DOWN]], [[self.N_PAD, self.UP]]), "swapped"
+        )
+        self.assertEqual(
+            self.state([[self.P_PAD, self.UP]], [[self.N_PAD, self.DOWN]]),
+            "sides_right",
+        )
 
     def test_both_pads_on_one_side_of_the_axis(self) -> None:
-        # Both pads above the axis: the lower pad's leg still belongs on
-        # the lower side, although its pad has positive local y.
+        # Both pads above the axis. From (0, 0.5) to (1.45, -1.6) and from
+        # (0, -0.5) to (1.45, -1.4), the segments meet at x = 1.21, inside
+        # both: crossed. With the ends exchanged they would meet at
+        # x = 1.81, past the ends at 1.45: not crossed.
         o = (1.5, -1.5)
-        p_pad, n_pad = (0.0, 0.5), (0.0, -0.5)
         up, down = (1.45, -1.4), (1.45, -1.6)
         self.assertEqual(
-            self.verdict(o, 0.0, [(p_pad, up), (n_pad, down)]), "sides_right"
+            self.state([[self.P_PAD, down]], [[self.N_PAD, up]], origin=o), "swapped"
         )
-        self.assertEqual(self.verdict(o, 0.0, [(p_pad, down), (n_pad, up)]), "swapped")
+        self.assertEqual(
+            self.state([[self.P_PAD, up]], [[self.N_PAD, down]], origin=o),
+            "sides_right",
+        )
 
     def test_rotated_insertion(self) -> None:
-        # Built in the insertion's frame, then turned 30 degrees about it.
-        o = (3.0, 2.0)
-        hi, lo = _to_board((-1.0, 0.8), o, 30.0), _to_board((-1.0, 0.2), o, 30.0)
-        up, down = _to_board((-0.05, 0.1), o, 30.0), _to_board((-0.05, -0.1), o, 30.0)
-        self.assertEqual(self.verdict(o, 30.0, [(hi, up), (lo, down)]), "sides_right")
-        self.assertEqual(self.verdict(o, 30.0, [(hi, down), (lo, up)]), "swapped")
+        # Built in the insertion's frame (pads at local (-1, 0.8) and
+        # (-1, 0.2)), then turned 30 degrees about it.
+        o, deg = (3.0, 2.0), 30.0
+        hi, lo = _to_board((-1.0, 0.8), o, deg), _to_board((-1.0, 0.2), o, deg)
+        up, down = _to_board((-0.05, 0.1), o, deg), _to_board((-0.05, -0.1), o, deg)
+        self.assertEqual(
+            self.state([[hi, up]], [[lo, down]], origin=o, deg=deg), "sides_right"
+        )
+        self.assertEqual(
+            self.state([[hi, down]], [[lo, up]], origin=o, deg=deg), "swapped"
+        )
 
-    def test_rotated_frame_is_used(self) -> None:
-        # The same board points read across the wrong axis: turned 90
-        # degrees, the far ends sit level on the axis and give no order.
-        o = (0.0, 0.0)
-        legs: list[tuple[tuple[float, float], tuple[float, float]] | None] = [
-            ((-1.0, 0.5), (-0.05, 0.1)),
-            ((-1.0, -0.5), (-0.05, -0.1)),
+    def test_a_leg_in_two_shapes(self) -> None:
+        # Crossed: P runs (0, 0.5) to (0.5, 0.5), then on to the lower end.
+        # Its free ends are (0, 0.5) and (1.15, -0.1); the joint at
+        # (0.5, 0.5) ends two shapes.
+        p_leg = [[self.P_PAD, (0.5, 0.5)], [(0.5, 0.5), self.DOWN]]
+        row = self.row(p_leg, [[self.N_PAD, self.UP]])
+        self.assertEqual(row["state"], "swapped")
+        # In the insertion's frame: pad at (-1.2, 0.5), end at (-0.05, -0.1).
+        self.assertEqual(row["p"]["far"], [-1.2, 0.5])
+        self.assertEqual(row["p"]["at_insertion"], [-0.05, -0.1])
+        self.assertEqual(row["p"]["far_endpoint"], "pad")
+
+    def test_a_leg_with_three_free_ends(self) -> None:
+        stub = [
+            [self.P_PAD, (0.5, 0.5)],
+            [(0.5, 0.5), self.UP],
+            [(0.5, 0.5), (0.5, 1.0)],
         ]
-        self.assertEqual(self.verdict(o, 0.0, legs), "sides_right")
-        self.assertEqual(self.verdict(o, 90.0, legs), "undetermined")
+        row = self.row(stub, [[self.N_PAD, self.DOWN]])
+        self.assertEqual(row["state"], "undetermined")
+        self.assertIn("3 free ends", row["reason"])
+
+    def test_a_leg_with_a_polygon(self) -> None:
+        from jitx.shapes import Shape
+        from jitx.shapes.primitive import ArcPolyline, Polygon
+        from jitx.transform import IDENTITY
+
+        p_leg = [
+            Shape(Polygon([(0.0, 0.4), (0.1, 0.4), (0.1, 0.6)]), IDENTITY),
+            Shape(ArcPolyline(0.1, [(0.1, 0.5), self.UP]), IDENTITY),
+        ]
+        row = self.row(p_leg, [[self.N_PAD, self.DOWN]])
+        self.assertEqual(row["state"], "undetermined")
+        self.assertIn("not centreline copper", row["reason"])
+
+    def test_pads_in_front_of_the_insertion(self) -> None:
+        # Insertion at the origin; pads at (1, 1) and (1, 0.5), ahead of it.
+        o = (0.0, 0.0)
+        p_leg = [[(1.0, 1.0), (-0.5, 1.0), (-0.5, -0.1), (-0.05, -0.1)]]
+        n_leg = [[(1.0, 0.5), (-0.2, 0.5), (-0.2, 0.1), (-0.05, 0.1)]]
+        row = self.row(p_leg, n_leg, origin=o)
+        self.assertEqual(row["state"], "undetermined")
+        self.assertIn("not behind", row["reason"])
+
+    def test_pads_in_line_behind_the_insertion(self) -> None:
+        # Pads at (-1, 0.002) and (-2, 0): either pairing routes uncrossed.
+        o = (0.0, 0.0)
+        row = self.row(
+            [[(-1.0, 0.002), (-0.05, -0.1)]], [[(-2.0, 0.0), (-0.05, 0.1)]], origin=o
+        )
+        self.assertEqual(row["state"], "undetermined")
+
+    def test_a_far_end_near_the_other_legs_connection(self) -> None:
+        # N runs from (-2, -0.5) to (-0.05, -0.1); at x = -1 it is at
+        # y = -0.295, 0.045 from P's pad at (-1, -0.25), less than s = 0.2.
+        o = (0.0, 0.0)
+        row = self.row(
+            [[(-1.0, -0.25), (-0.05, 0.1)]], [[(-2.0, -0.5), (-0.05, -0.1)]], origin=o
+        )
+        self.assertEqual(row["state"], "undetermined")
+        self.assertIn("straight connection", row["reason"])
 
     def test_leg_direction_does_not_matter(self) -> None:
-        o = (1.2, 0.0)
-        p_pad, n_pad = (0.0, 0.5), (0.0, -0.5)
-        up, down = (1.15, 0.1), (1.15, -0.1)
         self.assertEqual(
-            self.verdict(o, 0.0, [(up, p_pad), (n_pad, down)]), "sides_right"
+            self.state([[self.DOWN, self.P_PAD]], [[self.UP, self.N_PAD]]), "swapped"
         )
-        self.assertEqual(self.verdict(o, 0.0, [(down, p_pad), (up, n_pad)]), "swapped")
 
-    def test_a_missing_or_unrouted_leg(self) -> None:
-        o = (1.2, 0.0)
-        leg = ((0.0, 0.5), (1.15, 0.1))
-        self.assertEqual(self.verdict(o, 0.0, [leg, None]), "legs_missing")
-        self.assertEqual(self.verdict(o, 0.0, [leg]), "legs_missing")
-        self.assertEqual(self.verdict(o, 0.0, []), "legs_missing")
+    def test_a_missing_leg(self) -> None:
+        row = self.row([[self.P_PAD, self.UP]], None)
+        self.assertEqual(row["state"], "legs_missing")
+        self.assertIn("n end", row["reason"])
 
-    def test_pads_level_across_the_axis(self) -> None:
-        # Pads one behind the other along the axis give no order.
-        o = (1.2, 0.0)
-        near_pad, far_pad = (0.5, 0.0), (0.0, 0.0)
-        self.assertEqual(
-            self.verdict(o, 0.0, [(near_pad, (1.15, 0.1)), (far_pad, (1.15, -0.1))]),
-            "undetermined",
+    def test_route_status(self) -> None:
+        not_routed = self.row(
+            [[self.P_PAD, self.UP]], [[self.N_PAD, self.DOWN]], n_routed=False
         )
+        self.assertEqual(not_routed["state"], "legs_missing")
+        self.assertIn("n leg is not routed", not_routed["reason"])
+        unreported = self.row(
+            [[self.P_PAD, self.UP]], [[self.N_PAD, self.DOWN]], p_routed=None
+        )
+        self.assertEqual(unreported["state"], "undetermined")
+        self.assertIn("not reported yet", unreported["reason"])
+
+    def test_an_insertion_with_no_transform(self) -> None:
+        # Two insertions, the first unplaced: it reads undetermined and the
+        # second, crossed by construction, still gets its verdict.
+        from jitx.controlpoint import PairInsertion
+        from jitx.transform import IDENTITY, Transform
+
+        def ins(transform: Any, name: str) -> tuple[Any, Any]:
+            cp = SimpleNamespace(
+                transform=transform,
+                uncoupled=SimpleNamespace(p=object(), n=object()),
+            )
+            return SimpleNamespace(transform=IDENTITY, path=[name]), cp
+
+        lost, good = ins(None, "lost"), ins(Transform(self.ORIGIN, 0.0), "good")
+        u = good[1].uncoupled
+        routes = [
+            _route(u.p, object(), [[self.P_PAD, self.DOWN]]),
+            _route(u.n, object(), [[self.N_PAD, self.UP]]),
+        ]
+        rd = SimpleNamespace(
+            query=lambda kind: {PairInsertion: [lost, good], lc.Route: routes}.get(
+                kind, []
+            )
+        )
+        rows = {r["insertion"]: r for r in lc.pair_sides(rd)["insertions"]}
+        self.assertEqual(rows["lost"]["state"], "undetermined")
+        self.assertEqual(rows["good"]["state"], "swapped")
 
 
 if __name__ == "__main__":
