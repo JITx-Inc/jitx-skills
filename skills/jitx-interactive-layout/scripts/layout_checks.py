@@ -383,7 +383,7 @@ import numpy as np
 import shapely
 from jitx.circuit import Route
 from jitx.component import Component
-from jitx.controlpoint import ControlPoint
+from jitx.controlpoint import ControlPoint, PairInsertion
 from jitx.copper import Pour
 from jitx.feature import Courtyard, Cutout
 from jitx.inspect import decompose, extract
@@ -3266,6 +3266,106 @@ def run(rd: Any, config: dict[str, Any]) -> dict[str, Any]:
         },
         "cannot_measure": cannot,
         "lists_truncated_at": LIST_LIMIT,
+    }
+
+
+PAIR_SIDE_EPS_MM = 1e-3
+"""Two leg ends closer than this along the insertion's local y have no
+order, and the pair's sides read ``undetermined``."""
+
+
+def _local_y(p: XY, origin: XY, rotation: float) -> float:
+    """``p``'s coordinate across a control point's axis: its frame has the
+    origin at ``origin`` and +x along ``rotation`` degrees."""
+    a = math.radians(rotation)
+    dx, dy = p[0] - origin[0], p[1] - origin[1]
+    return -dx * math.sin(a) + dy * math.cos(a)
+
+
+def _pair_side_verdict(
+    origin: XY, rotation: float, legs: list[tuple[XY, XY] | None]
+) -> dict[str, Any]:
+    """Whether a pair insertion's two legs land on the sides they come from.
+
+    ``legs`` holds each routed leg's two copper end points (board mm), or
+    None for a leg with no centreline copper. The end nearer ``origin`` is
+    the leg's end at the insertion, the other its far end. The sides are
+    right when the far ends and the insertion ends are in the same order
+    across the insertion's axis, wherever the pads sit; in the opposite
+    order the legs cross over and the insertion is swapped.
+    """
+    ends = [leg for leg in legs if leg is not None]
+    if len(legs) != 2 or len(ends) != 2:
+        return {
+            "state": "legs_missing",
+            "reason": f"{len(ends)} routed leg(s) of {len(legs)} found; need 2",
+        }
+    far: list[float] = []
+    near: list[float] = []
+    for a, b in ends:
+        if _dist(a, origin) > _dist(b, origin):
+            a, b = b, a
+        near.append(_local_y(a, origin, rotation))
+        far.append(_local_y(b, origin, rotation))
+    d_far, d_near = far[0] - far[1], near[0] - near[1]
+    out: dict[str, Any] = {
+        "far_y": [_r(v) for v in far],
+        "insertion_y": [_r(v) for v in near],
+    }
+    if abs(d_far) < PAIR_SIDE_EPS_MM or abs(d_near) < PAIR_SIDE_EPS_MM:
+        return out | {
+            "state": "undetermined",
+            "reason": "two leg ends sit level across the insertion's axis",
+        }
+    return out | {"state": "sides_right" if d_far * d_near > 0 else "swapped"}
+
+
+def _leg_ends(trace: Any, route: Any) -> tuple[XY, XY] | None:
+    """A routed leg's first and last centreline points, board-absolute, or
+    None when it has no routed polyline copper."""
+    if route.status is None or not route.status.routed:
+        return None
+    for rt in route.traces or []:
+        for s in rt.shapes:
+            placed = trace.transform * s
+            geom = placed.geometry
+            if not isinstance(geom, ArcPolyline | Polyline):
+                continue
+            t = placed.transform
+            points = [
+                (float(q[0]), float(q[1]))
+                for q in (t * p for p in discretize(geom.elements, tolerance=1e-3))
+            ]
+            if len(points) >= 2:
+                return points[0], points[-1]
+    return None
+
+
+def pair_sides(rd: Any) -> dict[str, Any]:
+    """For each pair insertion, whether its two legs land on the sides they
+    come from (``sides_right``) or cross over (``swapped``), read from the
+    routed copper. ``legs_missing`` when a leg is absent, unrouted or
+    polygon copper; ``undetermined`` when the leg ends sit level across the
+    insertion's axis. Run it with ``-f pair_sides``."""
+    keys = _Keys(rd)
+    routes = list(rd.query(Route))
+    out: list[dict[str, Any]] = []
+    for trace, cp in rd.query(PairInsertion):
+        place = trace.transform * cp.transform
+        origin = (float(place.translation[0]), float(place.translation[1]))
+        ends = {id(cp.uncoupled.p), id(cp.uncoupled.n)}
+        legs = [
+            _leg_ends(rt, r)
+            for rt, r in routes
+            if id(r.source) in ends or id(r.destination) in ends
+        ]
+        out.append(
+            {"insertion": keys(trace)}
+            | _pair_side_verdict(origin, float(place.rotation), legs)
+        )
+    return {
+        "insertions": out,
+        "swapped": [i["insertion"] for i in out if i["state"] == "swapped"],
     }
 
 

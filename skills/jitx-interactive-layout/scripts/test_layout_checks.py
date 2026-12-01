@@ -1091,5 +1091,100 @@ class PinSelection(InScratch):
         )
 
 
+def _to_board(
+    p: tuple[float, float], origin: tuple[float, float], deg: float
+) -> tuple[float, float]:
+    """A point given in a control point's frame (origin ``origin``, +x at
+    ``deg`` degrees), in board coordinates."""
+    a = math.radians(deg)
+    return (
+        origin[0] + p[0] * math.cos(a) - p[1] * math.sin(a),
+        origin[1] + p[0] * math.sin(a) + p[1] * math.cos(a),
+    )
+
+
+class PairSides(unittest.TestCase):
+    """`_pair_side_verdict` on legs whose crossing is known by construction.
+
+    Each test places a pad end and an insertion end per leg. A leg pair is
+    uncrossed when the leg whose pad lies further toward +y across the
+    insertion's axis also ends on the +y side at the insertion, and crossed
+    when the insertion ends are exchanged. Insertion ends sit 0.1 either
+    side of the axis, 0.05 behind the insertion's origin.
+    """
+
+    def verdict(
+        self,
+        origin: tuple[float, float],
+        deg: float,
+        legs: list[tuple[tuple[float, float], tuple[float, float]] | None],
+    ) -> str:
+        return str(lc._pair_side_verdict(origin, deg, legs)["state"])
+
+    def test_axis_between_the_pads(self) -> None:
+        o = (1.2, 0.0)
+        p_pad, n_pad = (0.0, 0.5), (0.0, -0.5)
+        up, down = (1.15, 0.1), (1.15, -0.1)
+        self.assertEqual(
+            self.verdict(o, 0.0, [(p_pad, up), (n_pad, down)]), "sides_right"
+        )
+        self.assertEqual(self.verdict(o, 0.0, [(p_pad, down), (n_pad, up)]), "swapped")
+
+    def test_both_pads_on_one_side_of_the_axis(self) -> None:
+        # Both pads above the axis: the lower pad's leg still belongs on
+        # the lower side, although its pad has positive local y.
+        o = (1.5, -1.5)
+        p_pad, n_pad = (0.0, 0.5), (0.0, -0.5)
+        up, down = (1.45, -1.4), (1.45, -1.6)
+        self.assertEqual(
+            self.verdict(o, 0.0, [(p_pad, up), (n_pad, down)]), "sides_right"
+        )
+        self.assertEqual(self.verdict(o, 0.0, [(p_pad, down), (n_pad, up)]), "swapped")
+
+    def test_rotated_insertion(self) -> None:
+        # Built in the insertion's frame, then turned 30 degrees about it.
+        o = (3.0, 2.0)
+        hi, lo = _to_board((-1.0, 0.8), o, 30.0), _to_board((-1.0, 0.2), o, 30.0)
+        up, down = _to_board((-0.05, 0.1), o, 30.0), _to_board((-0.05, -0.1), o, 30.0)
+        self.assertEqual(self.verdict(o, 30.0, [(hi, up), (lo, down)]), "sides_right")
+        self.assertEqual(self.verdict(o, 30.0, [(hi, down), (lo, up)]), "swapped")
+
+    def test_rotated_frame_is_used(self) -> None:
+        # The same board points read across the wrong axis: turned 90
+        # degrees, the far ends sit level on the axis and give no order.
+        o = (0.0, 0.0)
+        legs: list[tuple[tuple[float, float], tuple[float, float]] | None] = [
+            ((-1.0, 0.5), (-0.05, 0.1)),
+            ((-1.0, -0.5), (-0.05, -0.1)),
+        ]
+        self.assertEqual(self.verdict(o, 0.0, legs), "sides_right")
+        self.assertEqual(self.verdict(o, 90.0, legs), "undetermined")
+
+    def test_leg_direction_does_not_matter(self) -> None:
+        o = (1.2, 0.0)
+        p_pad, n_pad = (0.0, 0.5), (0.0, -0.5)
+        up, down = (1.15, 0.1), (1.15, -0.1)
+        self.assertEqual(
+            self.verdict(o, 0.0, [(up, p_pad), (n_pad, down)]), "sides_right"
+        )
+        self.assertEqual(self.verdict(o, 0.0, [(down, p_pad), (up, n_pad)]), "swapped")
+
+    def test_a_missing_or_unrouted_leg(self) -> None:
+        o = (1.2, 0.0)
+        leg = ((0.0, 0.5), (1.15, 0.1))
+        self.assertEqual(self.verdict(o, 0.0, [leg, None]), "legs_missing")
+        self.assertEqual(self.verdict(o, 0.0, [leg]), "legs_missing")
+        self.assertEqual(self.verdict(o, 0.0, []), "legs_missing")
+
+    def test_pads_level_across_the_axis(self) -> None:
+        # Pads one behind the other along the axis give no order.
+        o = (1.2, 0.0)
+        near_pad, far_pad = (0.5, 0.0), (0.0, 0.0)
+        self.assertEqual(
+            self.verdict(o, 0.0, [(near_pad, (1.15, 0.1)), (far_pad, (1.15, -0.1))]),
+            "undetermined",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
