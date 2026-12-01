@@ -184,11 +184,11 @@ pair_point(origin_control, (x, y), rotation, layer, *, turns=None,
   the insertion's axis). For each `swapped` one, call
   `update_control(handle, invert=True)` once and run the check again.
 - After a `sync`, check that the handle's `control_point` is not None
-  before continuing from it. On a pre-release (jitx 4.8.0rc4) an
-  insertion was accepted (key and routes returned) and then lost, and
-  `pair_point` from it was refused with `unknown-endpoint`. Place it
-  again with the other `invert`, then run `pair_sides` and correct the
-  sides with `update_control`.
+  before continuing from it. On a pre-release an insertion was accepted
+  (key and routes returned) and then lost, and `pair_point` from it was
+  refused with `unknown-endpoint`. Place it again with the other
+  `invert`, then run `pair_sides` and correct the sides with
+  `update_control`.
 
 ### region
 
