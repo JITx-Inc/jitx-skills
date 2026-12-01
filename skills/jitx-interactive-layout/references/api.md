@@ -178,17 +178,30 @@ pair_point(origin_control, (x, y), rotation, layer, *, turns=None,
 - Invert is spatial: nothing stores it. Do not read `control_point.invert`
   to check polarity (after the session recaptures, a swapped insertion
   reads False), and route status does not show a swap: both legs stay
-  routed. Run `layout_checks.py -f pair_sides`. Per insertion it reports
-  `sides_right`, `swapped` (the legs cross over), `legs_missing` (a leg is
-  absent or unrouted) or `undetermined` (the legs' ends sit level across
-  the insertion's axis). For each `swapped` one, call
-  `update_control(handle, invert=True)` once and run the check again.
+  routed. Run `layout_checks.py -f pair_sides`. It decides only when both
+  legs' far ends lie behind the insertion and neither lies in the other
+  leg's path; there `swapped` means the straight lines from each far end to
+  its end at the insertion cross. Each row gives the insertion's key,
+  position and rotation, and per leg its ends and far endpoint. By state:
+  - `sides_right`: nothing to do.
+  - `swapped`, an insertion placed in the session whose pair has no second
+    insertion joined to it: `update_control(handle, invert=True)` once,
+    then run the check again.
+  - `swapped` on a pair joined to a second insertion: an insertion connects
+    only to an inverted one, so toggling one end breaks that. Toggle
+    neither; stop and give the user the rows for both ends.
+  - `swapped`, an insertion placed in code: `update_control` takes only
+    control points the runtime made. Change `invert=` in the source and
+    rebuild.
+  - `legs_missing`: route the leg the row names, then run the check again.
+  - `undetermined`: read `reason`. Status not reported yet: `sync` and run
+    again. Any other reason: the copper does not decide the sides; swap
+    nothing on this result.
 - After a `sync`, check that the handle's `control_point` is not None
   before continuing from it. On a pre-release an insertion was accepted
   (key and routes returned) and then lost, and `pair_point` from it was
   refused with `unknown-endpoint`. Place it again with the other
-  `invert`, then run `pair_sides` and correct the sides with
-  `update_control`.
+  `invert`, then run `pair_sides` and act on its rows as above.
 
 ### region
 

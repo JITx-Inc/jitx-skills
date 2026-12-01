@@ -147,7 +147,7 @@ python <skill>/scripts/layout_placement.py audit   # no session: placement from 
 | `vias` | per pad-to-pad connection, its vias: one its ends did not need (`redundant`), or one farther than `via_reach_mm` from the end it serves (`far_from_end`); every via joined on fewer than two layers (`dangling`), and every via in a pad whose definition does not allow it (`via_in_pad`) |
 | `sanity` | parts past the board edge (except those named in `overhang`), overlapping parts, vias outside the board |
 | `pin_selection` | routed pins against the least-total selection |
-| `pair_sides` (`-f pair_sides`) | each pair insertion's sides from its legs' copper: `sides_right`, `swapped`, `legs_missing`, `undetermined` |
+| `pair_sides` (`-f pair_sides`) | each pair insertion's sides from its legs' copper: `sides_right`, `swapped`, `legs_missing`, `undetermined` (with a reason); the insertion's position and its legs' ends (`references/api.md`, Differential pairs, for what to do) |
 | `circuitousness`, `loops`, `decap_vias`, `power`, `power_paths` | placement and routing quality (`references/general-pnr.md`) |
 | `issues_all` | every constraint result with its margin; SI passes or fails here, never on your own estimates (`references/si-pnr.md`) |
 

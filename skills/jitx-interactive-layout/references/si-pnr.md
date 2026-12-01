@@ -73,9 +73,8 @@ no measurement is unmeasured, not passing.
   so as a failure with what blocked it. Matching corrects P/N skew before
   group skew, so keep the pad-to-insertion legs equal. An assignment
   re-solve does not track insertion invert state, and `invert` cannot be
-  read back: run `layout_checks.py -f pair_sides` (`api.md`, Differential
-  pairs) and `update_control(..., invert=True)` once for each insertion
-  it reports `swapped`.
+  read back: run `layout_checks.py -f pair_sides` and act on each row as
+  `api.md` (Differential pairs) says for its state.
 - Vias by the via plan (`general-pnr.md`): each signal's vias next to its
   end pads, the same transitions for every signal of a group.
 - Each group within about 5 ps of its bound from the route paths alone
