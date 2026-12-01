@@ -3282,17 +3282,6 @@ class _NoVerdict:
     reason: str
 
 
-def _local(p: XY, origin: XY, rotation: float) -> XY:
-    """``p`` in a control point's frame: origin at ``origin``, +x along
-    ``rotation`` degrees."""
-    a = math.radians(rotation)
-    dx, dy = p[0] - origin[0], p[1] - origin[1]
-    return (
-        dx * math.cos(a) + dy * math.sin(a),
-        -dx * math.sin(a) + dy * math.cos(a),
-    )
-
-
 def _pair_side_verdict(p_ends: tuple[XY, XY], n_ends: tuple[XY, XY]) -> dict[str, Any]:
     """The sides of a pair insertion from its two legs, each given as
     (far end, end at the insertion) in the insertion's own frame, whose +x
@@ -3307,10 +3296,13 @@ def _pair_side_verdict(p_ends: tuple[XY, XY], n_ends: tuple[XY, XY]) -> dict[str
     it, and a far end near the other leg's path can pass that leg's end on
     either side. Inside that domain the legs cross over, ``swapped``, when
     the two straight connections intersect, since one leg then has to go
-    round the other's end; ``sides_right`` when they do not.
+    round the other's end; ``sides_right`` when they do not. Insertion ends
+    that coincide (within ``LEG_JOIN_MM``) have no sides: ``undetermined``.
     """
     (pf, pi), (nf, ni) = p_ends, n_ends
     s = _dist(pi, ni)
+    if s <= LEG_JOIN_MM:
+        return {"state": "undetermined", "reason": "the two insertion ends coincide"}
     behind = min(pi[0], ni[0]) - s
     if pf[0] > behind or nf[0] > behind:
         return {
@@ -3372,7 +3364,9 @@ def _leg_ends(trace: Any, route: Any, end: str) -> tuple[XY, XY] | _NoVerdict:
 def _pair_row(
     key: str, trace: Any, cp: Any, routes: list[Any], known: dict[int, str]
 ) -> dict[str, Any]:
-    """One insertion's row of ``pair_sides``."""
+    """One insertion's row of ``pair_sides``. The legs' ends are read in the
+    insertion's own frame through the inverse of its whole placement, so a
+    mirrored placement (a circuit on the bottom side) is read as placed."""
     row: dict[str, Any] = {"insertion": key}
     if trace.transform is None or cp.transform is None:
         return row | {
@@ -3380,6 +3374,7 @@ def _pair_row(
             "reason": "the insertion has no transform",
         }
     place = trace.transform * cp.transform
+    to_frame = place.inverse()
     origin = (float(place.translation[0]), float(place.translation[1]))
     rotation = float(place.rotation)
     row |= {"position": [_r(origin[0]), _r(origin[1])], "rotation": _r(rotation)}
@@ -3407,7 +3402,7 @@ def _pair_row(
         if isinstance(ends, _NoVerdict):
             problems.append(ends)
             continue
-        a, b = (_local(q, origin, rotation) for q in ends)
+        a, b = ((float(v[0]), float(v[1])) for v in (to_frame * q for q in ends))
         far, near = (b, a) if math.hypot(*a) <= math.hypot(*b) else (a, b)
         legs[end] = (far, near)
         row[end] |= {

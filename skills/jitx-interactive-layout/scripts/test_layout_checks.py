@@ -1161,12 +1161,13 @@ class PairSides(unittest.TestCase):
         deg: float = 0.0,
         p_routed: bool | None = True,
         n_routed: bool | None = True,
+        placement: Any = None,
     ) -> dict[str, Any]:
         from jitx.transform import IDENTITY, Transform
 
         p_end, n_end, pad = object(), object(), object()
         cp = SimpleNamespace(
-            transform=Transform(origin, deg),
+            transform=placement or Transform(origin, deg),
             uncoupled=SimpleNamespace(p=p_end, n=n_end),
         )
         routes = []
@@ -1219,6 +1220,34 @@ class PairSides(unittest.TestCase):
         self.assertEqual(
             self.state([[hi, down]], [[lo, up]], origin=o, deg=deg), "swapped"
         )
+
+    def test_mirrored_insertion(self) -> None:
+        # The same frame geometry as the rotated case, placed with a
+        # mirror as a circuit on the bottom side is. A mirror keeps
+        # straight segments straight and keeps whether two of them cross.
+        from jitx.transform import Transform
+
+        place = Transform((3.0, 2.0), 30.0, (-1, 1))
+
+        def at(p: Pt) -> Pt:
+            x, y = place * p
+            return (float(x), float(y))
+
+        hi, lo = at((-1.0, 0.8)), at((-1.0, 0.2))
+        up, down = at((-0.05, 0.1)), at((-0.05, -0.1))
+        self.assertEqual(
+            self.state([[hi, up]], [[lo, down]], placement=place), "sides_right"
+        )
+        self.assertEqual(
+            self.state([[hi, down]], [[lo, up]], placement=place), "swapped"
+        )
+
+    def test_insertion_ends_that_coincide(self) -> None:
+        # Both legs end at one point: there are no two sides to compare.
+        end = (1.15, 0.0)
+        row = self.row([[self.P_PAD, end]], [[self.N_PAD, end]])
+        self.assertEqual(row["state"], "undetermined")
+        self.assertIn("coincide", row["reason"])
 
     def test_a_leg_in_two_shapes(self) -> None:
         # Crossed: P runs (0, 0.5) to (0.5, 0.5), then on to the lower end.

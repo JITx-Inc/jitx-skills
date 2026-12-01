@@ -187,9 +187,10 @@ pair_point(origin_control, (x, y), rotation, layer, *, turns=None,
   - `swapped`, an insertion placed in the session whose pair has no second
     insertion joined to it: `update_control(handle, invert=True)` once,
     then run the check again.
-  - `swapped` on a pair joined to a second insertion: an insertion connects
-    only to an inverted one, so toggling one end breaks that. Toggle
-    neither; stop and give the user the rows for both ends.
+  - `swapped` on a pair joined to a second insertion, or where you cannot
+    tell whether one is joined: an insertion connects only to an inverted
+    one, so toggling one end breaks that. Toggle neither; stop and give the
+    user the pair's rows.
   - `swapped`, an insertion placed in code: `update_control` takes only
     control points the runtime made. Change `invert=` in the source and
     rebuild.
