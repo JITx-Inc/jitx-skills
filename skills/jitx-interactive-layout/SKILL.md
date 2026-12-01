@@ -77,9 +77,10 @@ jitx design session --stop my_pkg.main.MyDesign
   (base `jitx` skill, Visualizers), unless you or the caller that
   delegated the layout already opened one. Leave it open when you finish.
 - `exec` fails with `message could not be delivered` until the session is
-  up. A small design comes up in seconds; a large one, such as a board with
-  a thousand-ball BGA, can take over two minutes. Retry every 5 s for a few minutes, longer as the
-  design grows, then read `.jitx/session.log`.
+  up. A small design comes up in seconds; a large one, such as a board
+  with a thousand-ball BGA, can take over two minutes. Retry every 5 s for
+  a few minutes, longer as the design grows, then read
+  `.jitx/session.log`.
 - Place the circuit before its parts. A component inside a circuit with
   no placement of its own (`.at(floating=True)`) has no frame for its
   position, and its placement is lost when the session restarts. Give
@@ -93,11 +94,11 @@ jitx design session --stop my_pkg.main.MyDesign
 - `exec` does not put the script's folder on the import path; add it with
   `sys.path.insert`.
 - Write `def main(rd)`: `exec` runs a sync function in a worker thread
-  with a blocking `rd`, and the session's event loop, which carries its
-  connection to the runtime, keeps running meanwhile. An `async def
-  main(rd)` runs on that event loop itself, so nothing else there runs
-  until it awaits: await between long steps (`await asyncio.sleep(0)`
-  between pieces of long computation).
+  with a blocking `rd`, off the session's event loop, which carries its
+  connection to the runtime. An `async def main(rd)` runs on that event
+  loop itself, so nothing else there runs until it awaits: await between
+  long steps (`await asyncio.sleep(0)` between pieces of long
+  computation).
 
 ## Requests
 
@@ -134,6 +135,7 @@ jitx design exec my_pkg.main.MyDesign <skill>/scripts/layout_report.py          
 jitx design exec my_pkg.main.MyDesign <skill>/scripts/layout_report.py -f issues_all
 jitx design exec my_pkg.main.MyDesign <skill>/scripts/layout_checks.py              # checks.json
 jitx design exec my_pkg.main.MyDesign <skill>/scripts/layout_checks.py -f pin_ends
+jitx design exec my_pkg.main.MyDesign <skill>/scripts/layout_checks.py -f pair_sides
 python <skill>/scripts/layout_placement.py audit   # no session: placement from state.json
 ```
 
@@ -145,6 +147,7 @@ python <skill>/scripts/layout_placement.py audit   # no session: placement from 
 | `vias` | per pad-to-pad connection, its vias: one its ends did not need (`redundant`), or one farther than `via_reach_mm` from the end it serves (`far_from_end`); every via joined on fewer than two layers (`dangling`), and every via in a pad whose definition does not allow it (`via_in_pad`) |
 | `sanity` | parts past the board edge (except those named in `overhang`), overlapping parts, vias outside the board |
 | `pin_selection` | routed pins against the least-total selection |
+| `pair_sides` (`-f pair_sides`) | each pair insertion's sides from its legs' copper: `sides_right`, `swapped`, `legs_missing`, `undetermined` |
 | `circuitousness`, `loops`, `decap_vias`, `power`, `power_paths` | placement and routing quality (`references/general-pnr.md`) |
 | `issues_all` | every constraint result with its margin; SI passes or fails here, never on your own estimates (`references/si-pnr.md`) |
 
