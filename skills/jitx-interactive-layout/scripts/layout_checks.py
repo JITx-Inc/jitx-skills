@@ -383,7 +383,7 @@ import numpy as np
 import shapely
 from jitx.circuit import Route
 from jitx.component import Component
-from jitx.controlpoint import ControlPoint
+from jitx.controlpoint import ControlPoint, PairInsertion
 from jitx.copper import Pour
 from jitx.feature import Courtyard, Cutout
 from jitx.inspect import decompose, extract
@@ -3266,6 +3266,177 @@ def run(rd: Any, config: dict[str, Any]) -> dict[str, Any]:
         },
         "cannot_measure": cannot,
         "lists_truncated_at": LIST_LIMIT,
+    }
+
+
+LEG_JOIN_MM = 1e-3
+"""Two shape end points of one leg closer than this are one joined point.
+The router joins a leg's shapes end to end; this only absorbs rounding."""
+
+
+@dataclass
+class _NoVerdict:
+    """Why a leg or an insertion gives no verdict on its sides."""
+
+    state: str
+    reason: str
+
+
+def _pair_side_verdict(p_ends: tuple[XY, XY], n_ends: tuple[XY, XY]) -> dict[str, Any]:
+    """The sides of a pair insertion from its two legs, each given as
+    (far end, end at the insertion) in the insertion's own frame, whose +x
+    points from the uncoupled ends toward the coupled side.
+
+    With ``s`` the distance between the two insertion ends, the copper
+    decides the sides only when each far end lies behind both insertion
+    ends along the axis by at least ``s``, and neither far end is closer
+    than ``s`` to the other leg's straight connection (the segment from that
+    leg's far end to its insertion end). Otherwise ``undetermined``: a leg
+    that comes from beside or in front of the insertion turns back to reach
+    it, and a far end near the other leg's path can pass that leg's end on
+    either side. Inside that domain the legs cross over, ``swapped``, when
+    the two straight connections intersect, since one leg then has to go
+    round the other's end; ``sides_right`` when they do not. Insertion ends
+    that coincide (within ``LEG_JOIN_MM``) have no sides: ``undetermined``.
+    """
+    (pf, pi), (nf, ni) = p_ends, n_ends
+    s = _dist(pi, ni)
+    if s <= LEG_JOIN_MM:
+        return {"state": "undetermined", "reason": "the two insertion ends coincide"}
+    behind = min(pi[0], ni[0]) - s
+    if pf[0] > behind or nf[0] > behind:
+        return {
+            "state": "undetermined",
+            "reason": "a far end is not behind both insertion ends by at least "
+            f"their spacing ({_r(s)} mm)",
+        }
+    p_path, n_path = LineString([pf, pi]), LineString([nf, ni])
+    if ShapelyPoint(pf).distance(n_path) < s or ShapelyPoint(nf).distance(p_path) < s:
+        return {
+            "state": "undetermined",
+            "reason": "a far end is closer than the insertion ends' spacing "
+            f"({_r(s)} mm) to the other leg's straight connection",
+        }
+    return {"state": "swapped" if p_path.intersects(n_path) else "sides_right"}
+
+
+def _leg_ends(trace: Any, route: Any, end: str) -> tuple[XY, XY] | _NoVerdict:
+    """The two free ends (board mm) of a routed leg: the shape end points,
+    over every shape of every trace, that end exactly one shape, joined
+    within ``LEG_JOIN_MM``. ``end`` (``p`` or ``n``) names the leg in a
+    reason."""
+    if route.status is None:
+        return _NoVerdict(
+            "undetermined", f"the {end} leg's route status is not reported yet"
+        )
+    if not route.status.routed:
+        return _NoVerdict("legs_missing", f"the {end} leg is not routed")
+    if trace.transform is None:
+        return _NoVerdict("undetermined", f"the {end} leg's route has no transform")
+    tips: list[XY] = []
+    for rt in route.traces or []:
+        for shape in rt.shapes:
+            placed = trace.transform * shape
+            geom = placed.geometry
+            if not isinstance(geom, ArcPolyline | Polyline):
+                return _NoVerdict(
+                    "undetermined",
+                    f"the {end} leg has a shape that is not centreline copper "
+                    f"(a {type(geom).__name__})",
+                )
+            points = [
+                (float(q[0]), float(q[1]))
+                for q in (
+                    placed.transform * v
+                    for v in discretize(geom.elements, tolerance=1e-3)
+                )
+            ]
+            if len(points) >= 2:
+                tips += [points[0], points[-1]]
+    free = [t for t in tips if sum(_dist(t, u) <= LEG_JOIN_MM for u in tips) == 1]
+    if len(free) != 2:
+        return _NoVerdict(
+            "undetermined", f"the {end} leg has {len(free)} free ends; need 2"
+        )
+    return free[0], free[1]
+
+
+def _pair_row(
+    key: str, trace: Any, cp: Any, routes: list[Any], known: dict[int, str]
+) -> dict[str, Any]:
+    """One insertion's row of ``pair_sides``. The legs' ends are read in the
+    insertion's own frame through the inverse of its whole placement, so a
+    mirrored placement (a circuit on the bottom side) is read as placed."""
+    row: dict[str, Any] = {"insertion": key}
+    if trace.transform is None or cp.transform is None:
+        return row | {
+            "state": "undetermined",
+            "reason": "the insertion has no transform",
+        }
+    place = trace.transform * cp.transform
+    to_frame = place.inverse()
+    origin = (float(place.translation[0]), float(place.translation[1]))
+    rotation = float(place.rotation)
+    row |= {"position": [_r(origin[0]), _r(origin[1])], "rotation": _r(rotation)}
+    problems: list[_NoVerdict] = []
+    legs: dict[str, tuple[XY, XY]] = {}
+    for end in ("p", "n"):
+        obj = getattr(cp.uncoupled, end)
+        on_end = [
+            (rt, r) for rt, r in routes if obj is r.source or obj is r.destination
+        ]
+        if not on_end:
+            problems.append(_NoVerdict("legs_missing", f"no route on the {end} end"))
+            continue
+        if len(on_end) > 1:
+            problems.append(
+                _NoVerdict(
+                    "undetermined", f"the {end} end has {len(on_end)} routes; need 1"
+                )
+            )
+            continue
+        rt, r = on_end[0]
+        far_obj = r.destination if obj is r.source else r.source
+        row[end] = {"far_endpoint": known.get(id(far_obj))}
+        ends = _leg_ends(rt, r, end)
+        if isinstance(ends, _NoVerdict):
+            problems.append(ends)
+            continue
+        a, b = ((float(v[0]), float(v[1])) for v in (to_frame * q for q in ends))
+        far, near = (b, a) if math.hypot(*a) <= math.hypot(*b) else (a, b)
+        legs[end] = (far, near)
+        row[end] |= {
+            "far": [_r(far[0]), _r(far[1])],
+            "at_insertion": [_r(near[0]), _r(near[1])],
+        }
+    if problems:
+        missing = any(x.state == "legs_missing" for x in problems)
+        return row | {
+            "state": "legs_missing" if missing else "undetermined",
+            "reason": "; ".join(x.reason for x in problems),
+        }
+    return row | _pair_side_verdict(legs["p"], legs["n"])
+
+
+def pair_sides(rd: Any) -> dict[str, Any]:
+    """For each pair insertion, whether its two legs land on the sides they
+    come from (``sides_right``) or cross over (``swapped``), read from the
+    routed copper by the rule in ``_pair_side_verdict``. ``legs_missing``
+    when a leg has no route or is not routed; ``undetermined``, with a
+    reason, when the copper cannot decide. Each row gives the insertion's
+    tree key, board position and rotation, and per leg its far and
+    insertion ends in the insertion's frame and the tree key of the leg's
+    far endpoint. Run it with ``-f pair_sides``."""
+    keys = _Keys(rd)
+    known = keys.known(rd)
+    routes = list(rd.query(Route))
+    out = [
+        _pair_row(keys(trace), trace, cp, routes, known)
+        for trace, cp in rd.query(PairInsertion)
+    ]
+    return {
+        "insertions": out,
+        "swapped": [i["insertion"] for i in out if i["state"] == "swapped"],
     }
 
 

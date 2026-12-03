@@ -157,14 +157,60 @@ pair_point(origin_control, (x, y), rotation, layer, *, turns=None,
 
 - `pair_insertion` is where the p and n traces from their pads merge into a
   coupled pair; at rotation 0 the coupled side points along +x. `invert`
-  swaps the sides when the traces would otherwise cross.
+  places it with its sides swapped, for when the traces would otherwise
+  cross. Where the pair
+  leaves its pads through vias (a via-in-pad BGA routed on an inner layer),
+  the endpoints are the two vias: the pads are refused on that layer.
 - `drop_pair_insertion` places it next to the pads, between them and pointing
   away from the component, at the nearest clear spot, with sides chosen so
   the traces do not cross. Refused if there is no room.
 - `pair_point` continues the coupled route from an insertion or another pair
   point. End a pair route at a second insertion near the far pads.
+- To build a pair route from both ends, place an insertion and its pair
+  points at each end, then join the last pair point of each chain with
+  `route(a.front, b.front, layer)`, where `a` and `b` are the handles'
+  `.control_point` (read after a `sync`). One of the two insertions is
+  inverted: an insertion connects only to an inverted one. `pair_point`
+  takes no `invert`.
 - The invert state of insertions on pin-assigned pairs is not tracked when
-  the assignment re-solves, so P and N can swap. Re-read after a re-solve.
+  the assignment re-solves, so P and N can swap. Run `pair_sides` (below)
+  after a re-solve.
+- Invert is spatial: nothing stores it. Do not read `control_point.invert`
+  to check polarity (after the session recaptures, a swapped insertion
+  reads False), and route status does not show a swap: both legs stay
+  routed. Run `layout_checks.py -f pair_sides`. It decides only when both
+  legs' far ends lie behind the insertion and neither lies in the other
+  leg's path; there `swapped` means the straight lines from each far end to
+  its end at the insertion cross. Each row gives the insertion's key,
+  position and rotation, and per leg its ends and far endpoint. By state:
+  - `sides_right`: nothing to do.
+  - `swapped` on a pair joined to a second insertion, however either was
+    placed, or where you cannot tell whether one is joined: an insertion
+    connects only to an inverted one, so toggling one end breaks that.
+    Toggle neither, in the session or in the source; stop and give the
+    user the pair's rows.
+  - `swapped`, no second insertion, placed in the session or the editor:
+    `update_control(control, invert=True)` once, then run the check
+    again. `control` is the `obj` of the `(trace, obj)` from
+    `rd.query(PairInsertion)` whose board position,
+    `(trace.transform * obj.transform).translation`, is nearest the row's
+    `position`.
+  - `swapped`, no second insertion, placed in code: `update_control` takes
+    only control points the runtime made. Change `invert=` in the source
+    and rebuild.
+  - `legs_missing`: read `reason`. `no route on the p end` (or `n`): route
+    that leg. `the p leg is not routed` (or `n`): its route exists and is
+    blocked, so clear what blocks it and add no second route. Then run the
+    check again.
+  - `undetermined`: read `reason`. Status not reported yet: `sync` and run
+    again. Any other reason: the copper does not decide the sides; swap
+    nothing on this result, and tell the user this pair's sides are
+    unchecked.
+- After a `sync`, check that the handle's `control_point` is not None
+  before continuing from it. On a pre-release an insertion was accepted
+  (key and routes returned) and then lost, and `pair_point` from it was
+  refused with `unknown-endpoint`. Place it again with the other
+  `invert`, then run `pair_sides` and act on its rows as above.
 
 ### region
 
@@ -247,6 +293,10 @@ sync(timeout=None) -> bool
   after it in its link container (`_Links__session.routes.<n>`): before
   the next delete, read the report again or select by net and end pads.
 - Each update refuses a call that would change nothing.
+- `update_control(control, invert=True)` swaps a pair insertion's sides on
+  every call, so a second call undoes the first, and `invert=False` alone
+  raises `ValueError`. Run `pair_sides` (Differential pairs, above) before
+  and after a swap; never re-apply it to set a polarity.
 - `sync` waits until background routing and checks settle; False means it
   timed out.
 

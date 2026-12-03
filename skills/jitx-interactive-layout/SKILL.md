@@ -49,22 +49,20 @@ Work around these and say where they affected the result.
   and your chosen pads, or after restarting, not from those labels.
 - One copy of a thing loaded at a time: a second load breaks the
   session's Python state. If `exec` starts failing unexplained, restart the
-  session.
-- A large batch can stall the session long enough that its connection
-  drops: a batch of a thousand or more deletes can do this, and every
-  `exec` after it fails with `message could not be delivered`. Send large work
-  in batches of tens of objects, deletes included, with a `sync` between.
-  To recover, stop the session (`jitx design session --stop`), confirm no
-  session process is left, then start one. Never
-  start a second session while one is alive, and never run two `exec`s at
-  once.
+  session. A failure that a restart and this skill do not explain:
+  `jitx-bug-report`.
+- A large batch can stall the session long enough that it loses its
+  connection to the runtime (Session, below): a batch of a thousand or
+  more deletes can do this. Send large work in batches of tens of
+  objects, deletes included, with a `sync` between.
 
 ## Session
 
 ```bash
 mkdir -p .jitx
 jitx design build my_pkg.main.MyDesign        # once, if exec reports the board outdated
-jitx design session my_pkg.main.MyDesign > .jitx/session.log 2>&1 &
+# One command line: the session in the background, its pid kept for a restart.
+jitx design session my_pkg.main.MyDesign > .jitx/my_pkg.main.MyDesign.log 2>&1 & echo $! > .jitx/my_pkg.main.MyDesign.pid
 jitx design exec my_pkg.main.MyDesign scripts/place.py        # runs main(rd)
 jitx design exec my_pkg.main.MyDesign scripts/place.py -f fix # runs fix(rd)
 jitx design session --stop my_pkg.main.MyDesign
@@ -76,7 +74,10 @@ jitx design session --stop my_pkg.main.MyDesign
   (base `jitx` skill, Visualizers), unless you or the caller that
   delegated the layout already opened one. Leave it open when you finish.
 - `exec` fails with `message could not be delivered` until the session is
-  up: retry for a minute, then read `.jitx/session.log`.
+  up. A small design comes up in seconds; a large one, such as a board
+  with a thousand-ball BGA, can take over two minutes. Retry every 5 s for
+  a few minutes, longer as the design grows, then read
+  `.jitx/<design>.log`.
 - Place the circuit before its parts. A component inside a circuit with
   no placement of its own (`.at(floating=True)`) has no frame for its
   position, and its placement is lost when the session restarts. Give
@@ -89,6 +90,47 @@ jitx design session --stop my_pkg.main.MyDesign
   report. The return value prints as JSON; keep it small.
 - `exec` does not put the script's folder on the import path; add it with
   `sys.path.insert`.
+- A session that stops answering loses its connection to the runtime: a
+  busy session looks the same as a stuck one. The script in flight fails
+  or its `exec` never returns, and every later `exec` fails with
+  `message could not be delivered`. The session answers from its event
+  loop, so a script keeps that loop free and leaves nothing behind:
+  - Write `def main(rd)`. `exec` runs a sync function in a worker thread
+    with a blocking `rd`, off the loop. An `async def main(rd)` runs on
+    the loop itself: call nothing in it that blocks, and await between
+    pieces of long computation (`await asyncio.sleep(0)`).
+  - The script's top level runs on the loop, before `main` is called:
+    keep it to imports and definitions.
+  - A script returns, and ends what it started: no thread, task or
+    subprocess left running, and no loop or wait without a limit
+    (`sync(timeout=...)`, a counted retry).
+  - One `exec` at a time, and one session per design: never start a
+    second while one is alive. `exec` has no time limit of its own: run
+    each under one sized to the step (a script on a large design can
+    rightly run for minutes), with your command tool's timeout or
+    `timeout` where the shell has it. Ending an `exec` does not end its
+    script, which keeps changing the board: after ending one, restart
+    the session before you send another.
+  - A session can lose its connection with all of this kept: on a large
+    design the session's own handling of one request can hold the loop.
+    Restart, send the step in smaller requests, and if it still drops,
+    stop looking for the fault in your script: `jitx-bug-report`.
+- To restart a session, stop it and read the result as written.
+  `stopped: True` means a session took the request. `stopped: False`
+  means nothing was stopped: no session is running, or one that is still
+  starting or has lost its connection did not receive the request. Run
+  `--stop` under a time limit as well: it waits behind a script that is
+  still running, so end a `--stop` that passes its limit and treat it as
+  `stopped: False`. Then end the process you started and no other. Take
+  its pid from the design's own file, `.jitx/<design>.pid`, and run
+  `ps -o command= -p <pid>`. If it shows this design's
+  `jitx design session`, `kill <pid>` and start the new session only
+  once `kill -0 <pid>` fails. If it shows nothing, or another program,
+  that session has already ended. With no pid on file you cannot tell
+  that none is left: ask the user before starting another.
+  Never pick a session by name (`pgrep -f`, `pkill`): the pattern also
+  matches other designs' and other projects' sessions. A session you did
+  not start is the user's: ask before ending it.
 
 ## Requests
 
@@ -125,6 +167,7 @@ jitx design exec my_pkg.main.MyDesign <skill>/scripts/layout_report.py          
 jitx design exec my_pkg.main.MyDesign <skill>/scripts/layout_report.py -f issues_all
 jitx design exec my_pkg.main.MyDesign <skill>/scripts/layout_checks.py              # checks.json
 jitx design exec my_pkg.main.MyDesign <skill>/scripts/layout_checks.py -f pin_ends
+jitx design exec my_pkg.main.MyDesign <skill>/scripts/layout_checks.py -f pair_sides
 python <skill>/scripts/layout_placement.py audit   # no session: placement from state.json
 ```
 
@@ -136,6 +179,7 @@ python <skill>/scripts/layout_placement.py audit   # no session: placement from 
 | `vias` | per pad-to-pad connection, its vias: one its ends did not need (`redundant`), or one farther than `via_reach_mm` from the end it serves (`far_from_end`); every via joined on fewer than two layers (`dangling`), and every via in a pad whose definition does not allow it (`via_in_pad`) |
 | `sanity` | parts past the board edge (except those named in `overhang`), overlapping parts, vias outside the board |
 | `pin_selection` | routed pins against the least-total selection |
+| `pair_sides` (`-f pair_sides`) | each pair insertion's sides from its legs' copper: `sides_right`, `swapped`, `legs_missing`, `undetermined` (with a reason); the insertion's position and its legs' ends (`references/api.md`, Differential pairs, for what to do) |
 | `circuitousness`, `loops`, `decap_vias`, `power`, `power_paths` | placement and routing quality (`references/general-pnr.md`) |
 | `issues_all` | every constraint result with its margin; SI passes or fails here, never on your own estimates (`references/si-pnr.md`) |
 
