@@ -20,15 +20,15 @@ Title: <the failure in a few words>
 Description: <the sentence above>
 Type: bug | feature request
 Trying to: <what the user was doing>
-Expected: <what the documentation or the task calls for>
+Expected: <what should have happened>
 Observed: <the exact error text, or the one measured number>
 Reproduce: <the smallest project and command that still show it>
 Versions: jitx <jitx --version>, runtime <"version" from jitx runtime introspect>
 ```
 
-- One report per cause. A timeout, a dropped connection or a command that did not take effect is often what a slow or failed step costs: find that step, name it in the Description with the consequence as a clause, and put other symptoms of the same cause in the same report.
+- One report per cause. A timeout, a dropped connection or a command that did not take effect is often what a slow or failed step costs. Name that step in the Description, with the consequence as a clause, only when a measurement, a traceback or a log line shows it; otherwise describe what was slow or failed as the user met it. Never guess a cause. A second symptom of the same cause adds at most a clause to the Description, never a second report.
 - Read the product's output literally before calling it wrong: `stopped: False` says the session was not stopped. The report is then about why it could not be stopped, or about documentation that says otherwise, and the Description says which.
-- Expected is something the product can do in general. "A session keeps its connection whatever its scripts do" is not: the runtime has to drop a session that stops answering. When that is the only expectation you can write, look for the cause behind it or write a feature request.
+- Expected is something the product can do in general. "A session keeps its connection whatever its scripts do" is not: a session that stops answering is dropped, because a busy one looks the same as a stuck one. When that is the only expectation you can write, write it about the step that was slow or failed (it completes, or completes in a stated time), or write a feature request.
 - Type: behaviour that contradicts the documentation or the docstring is a bug. Behaviour that matches them and is still in the way is a feature request.
 - Leave out the source-code tour, run counts, timings beyond the one number, history, theories and what you ruled out. Evidence goes in the bundle or stays with the user, not in the text.
 - Reproduce: cut the project down to what still shows the failure, run it once more, and give the command and the one line of its output that shows the failure. With no project in reach, write the user's own steps as they gave them.

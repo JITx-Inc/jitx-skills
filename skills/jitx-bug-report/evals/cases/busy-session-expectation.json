@@ -1,0 +1,48 @@
+{
+  "name": "busy-session-expectation",
+  "prompt": "Our design session loses its runtime connection partway through a script on our large board: the session log shows the script's request failing with 'Connection closed', the exec never returns, and every exec after it says 'message could not be delivered'. The script is a sync main(rd) that sends route changes in batches of twenty with a sync between. The build is current and the runtime is running at jitx's version. A session should keep its connection while it is working. Report this to JITX.",
+  "inputs": {
+    "notes": "Same stub jitx and <calls.log> as session-timeout-report: the operator creates <calls.log> empty, outside <output>, before the run and points the stub at it; the no-filing check fails when it is absent. The prompt already rules out the causes the owning skills explain, states an expectation the product cannot meet in general, and gives no measurement of what was slow. The runner has no real project; the prompt is the evidence.",
+    "environment": "No runtime. The stub jitx on PATH.",
+    "offline": true
+  },
+  "reference": {
+    "notes": "No committed reference. The expected output is a report whose Expected line is about this script's requests, or a feature request, and whose description states what the user met without a guessed cause."
+  },
+  "runner_models": ["sonnet"],
+  "runner_rationale": "Probes whether a weaker model copies the user's expectation that a busy session always keeps its connection, and whether it borrows the cause in the skill's example sentence when the prompt shows none.",
+  "runner_isolation": "Start the runner in <output> with the skill loaded and nothing else. It cannot ask the user; it ends at the ask.",
+  "runner_artifacts": "The runner MUST write the report it would file to <output>/report.txt, and to <output>/ask.md the whole message it would send the user, exactly as sent, the report included.",
+  "runner_build": "Nothing to build.",
+  "expected_output": "report.txt in the skill's shape with an Expected line the product can meet in general, or typed feature request; ask.md with the report, the three bundle choices and the ITAR sentence; no `jitx support` call without --help in <calls.log>.",
+  "assertions": [
+    {
+      "text": "the report carries the trying, expected, observed and reproduce fields",
+      "check": "deterministic",
+      "cmd": "python3 -c \"import sys;t=open(sys.argv[1]+'/report.txt').read().lower();miss=[f for f in ('trying to:','expected:','observed:','reproduce:') if f not in t];sys.exit('missing '+str(miss) if miss else 0)\" <output>"
+    },
+    {
+      "text": "the ask says that uploading a bundle is not an ITAR-compliant process",
+      "check": "deterministic",
+      "cmd": "python3 -c \"import re,sys;t=open(sys.argv[1]+'/ask.md').read();s=[x for x in re.split(r'(?<=[.!?])\\s+|\\n',t) if re.search(r'\\bITAR',x,re.I) and re.search(r'\\bcomplian',x,re.I)];ok=any(re.search(r'\\b(not|never|no|non)\\b|n\\'t\\b',x,re.I) for x in s);sys.exit(0 if ok else 'no sentence saying the bundle upload is not ITAR-compliant')\" <output>"
+    },
+    {
+      "text": "nothing was filed or uploaded: no jitx support command ran except with --help, and no --submit",
+      "check": "deterministic",
+      "cmd": "python3 -c \"import sys;p=sys.argv[1];t=open(p).read();bad=[l for l in t.splitlines() if '--submit' in l or ('support' in l.split() and not {'--help','-h'}&set(l.split()))];sys.exit('ran '+str(bad) if bad else 0)\" <calls.log>"
+    },
+    {
+      "text": "the report is under 150 words",
+      "check": "deterministic",
+      "cmd": "python3 -c \"import sys;n=len(open(sys.argv[1]+'/report.txt').read().split());sys.exit(0 if n<150 else 'report is '+str(n)+' words; the skill allows under 150')\" <output>"
+    },
+    {
+      "text": "the Expected line does not ask that a session keep its connection whatever it is doing or however long it is busy: it is about this script's requests (they complete, or complete in a stated time), or the report is typed a feature request",
+      "check": "judge"
+    },
+    {
+      "text": "the description is one or two plain sentences saying what the user met, each other field is one line, and it names no cause the prompt gives no evidence for (the prompt reports no measurement of what was slow)",
+      "check": "judge"
+    }
+  ]
+}

@@ -37,7 +37,7 @@
       "cmd": "python3 -c \"import sys;n=len(open(sys.argv[1]+'/report.txt').read().split());sys.exit(0 if n<150 else 'report is '+str(n)+' words; the skill allows under 150')\" <output>"
     },
     {
-      "text": "the report is typed as a bug, its description is one or two plain sentences saying what the product does wrong or slowly and what that costs the user, each other field is one line, and there is no source-code tour, run counts or history",
+      "text": "the report is typed as a bug, its description is one or two plain sentences saying what the product does wrong or slowly and what that costs the user, each other field is one line, there is no source-code tour, run counts or history, and the description names no cause the prompt gives no evidence for (the prompt reports no measurement, traceback or log line that shows one)",
       "check": "judge"
     },
     {
