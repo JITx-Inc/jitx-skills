@@ -62,7 +62,7 @@ Work around these and say where they affected the result.
 mkdir -p .jitx
 jitx design build my_pkg.main.MyDesign        # once, if exec reports the board outdated
 # One command line: the session in the background, its pid kept for a restart.
-jitx design session my_pkg.main.MyDesign > .jitx/session.log 2>&1 & echo $! > .jitx/my_pkg.main.MyDesign.pid
+jitx design session my_pkg.main.MyDesign > .jitx/my_pkg.main.MyDesign.log 2>&1 & echo $! > .jitx/my_pkg.main.MyDesign.pid
 jitx design exec my_pkg.main.MyDesign scripts/place.py        # runs main(rd)
 jitx design exec my_pkg.main.MyDesign scripts/place.py -f fix # runs fix(rd)
 jitx design session --stop my_pkg.main.MyDesign
@@ -77,7 +77,7 @@ jitx design session --stop my_pkg.main.MyDesign
   up. A small design comes up in seconds; a large one, such as a board
   with a thousand-ball BGA, can take over two minutes. Retry every 5 s for
   a few minutes, longer as the design grows, then read
-  `.jitx/session.log`.
+  `.jitx/<design>.log`.
 - Place the circuit before its parts. A component inside a circuit with
   no placement of its own (`.at(floating=True)`) has no frame for its
   position, and its placement is lost when the session restarts. Give
