@@ -62,7 +62,7 @@ Work around these and say where they affected the result.
 mkdir -p .jitx
 jitx design build my_pkg.main.MyDesign        # once, if exec reports the board outdated
 # One command line: the session in the background, its pid kept for a restart.
-jitx design session my_pkg.main.MyDesign > .jitx/session.log 2>&1 & echo $! > .jitx/session.pid
+jitx design session my_pkg.main.MyDesign > .jitx/session.log 2>&1 & echo $! > .jitx/my_pkg.main.MyDesign.pid
 jitx design exec my_pkg.main.MyDesign scripts/place.py        # runs main(rd)
 jitx design exec my_pkg.main.MyDesign scripts/place.py -f fix # runs fix(rd)
 jitx design session --stop my_pkg.main.MyDesign
@@ -118,13 +118,16 @@ jitx design session --stop my_pkg.main.MyDesign
 - To restart a session, stop it and read the result as written.
   `stopped: True` means a session took the request. `stopped: False`
   means nothing was stopped: no session is running, or one that is still
-  starting or has lost its connection did not receive the request. Then
-  end the process you started and no other. Take its pid from
-  `.jitx/session.pid` and run `ps -o command= -p <pid>`. If it shows this
-  design's `jitx design session`, `kill <pid>` and start the new session
-  only once `kill -0 <pid>` fails. If it shows nothing, or another
-  program, that session has already ended. With no pid on file you
-  cannot tell that none is left: ask the user before starting another.
+  starting or has lost its connection did not receive the request. Run
+  `--stop` under a time limit as well: it waits behind a script that is
+  still running, so end a `--stop` that passes its limit and treat it as
+  `stopped: False`. Then end the process you started and no other. Take
+  its pid from the design's own file, `.jitx/<design>.pid`, and run
+  `ps -o command= -p <pid>`. If it shows this design's
+  `jitx design session`, `kill <pid>` and start the new session only
+  once `kill -0 <pid>` fails. If it shows nothing, or another program,
+  that session has already ended. With no pid on file you cannot tell
+  that none is left: ask the user before starting another.
   Never pick a session by name (`pgrep -f`, `pkill`): the pattern also
   matches other designs' and other projects' sessions. A session you did
   not start is the user's: ask before ending it.
