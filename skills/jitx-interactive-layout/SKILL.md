@@ -51,14 +51,10 @@ Work around these and say where they affected the result.
   session's Python state. If `exec` starts failing unexplained, restart the
   session. A failure that a restart and this skill do not explain:
   `jitx-bug-report`.
-- A large batch can stall the session long enough that its connection
-  drops: a batch of a thousand or more deletes can do this, and every
-  `exec` after it fails with `message could not be delivered`. Send large work
-  in batches of tens of objects, deletes included, with a `sync` between.
-  To recover, stop the session (`jitx design session --stop`), confirm no
-  session process is left, then start one. Never
-  start a second session while one is alive, and never run two `exec`s at
-  once.
+- A large batch can stall the session long enough that the runtime drops
+  its connection (Session, below): a batch of a thousand or more deletes
+  can do this. Send large work in batches of tens of objects, deletes
+  included, with a `sync` between.
 
 ## Session
 
@@ -93,12 +89,28 @@ jitx design session --stop my_pkg.main.MyDesign
   report. The return value prints as JSON; keep it small.
 - `exec` does not put the script's folder on the import path; add it with
   `sys.path.insert`.
-- Write `def main(rd)`: `exec` runs a sync function in a worker thread
-  with a blocking `rd`, off the session's event loop, which carries its
-  connection to the runtime. An `async def main(rd)` runs on that event
-  loop itself, so nothing else there runs until it awaits: await between
-  long steps (`await asyncio.sleep(0)` between pieces of long
-  computation).
+- The runtime drops the connection of a session that stops answering it:
+  it cannot tell a busy session from a stuck one. The script in flight
+  fails, and every later `exec` fails with
+  `message could not be delivered`. The session answers from its event
+  loop, so a script keeps that loop free and leaves nothing behind:
+  - Write `def main(rd)`. `exec` runs a sync function in a worker thread
+    with a blocking `rd`, off the loop. An `async def main(rd)` runs on
+    the loop itself: call nothing in it that blocks, and await between
+    pieces of long computation (`await asyncio.sleep(0)`).
+  - The script's top level runs on the loop, before `main` is called:
+    keep it to imports and definitions.
+  - A script returns, and ends what it started: no thread, task or
+    subprocess left running, and no loop or wait without a limit
+    (`sync(timeout=...)`, a counted retry).
+  - One `exec` at a time, and one session per design: never start a
+    second while one is alive.
+- To restart a session, stop it and read the result as written.
+  `stopped: True` means a session took the request. `stopped: False`
+  means nothing was stopped: no session is running, or one that is still
+  starting or has lost its connection did not receive the request. Then
+  find the process (`pgrep -f "jitx design session <design>"`), end it by
+  its pid, and start a new session only when none is left.
 
 ## Requests
 
