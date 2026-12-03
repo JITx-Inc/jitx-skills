@@ -61,8 +61,8 @@ Work around these and say where they affected the result.
 ```bash
 mkdir -p .jitx
 jitx design build my_pkg.main.MyDesign        # once, if exec reports the board outdated
-jitx design session my_pkg.main.MyDesign > .jitx/session.log 2>&1 &
-echo $! > .jitx/session.pid                   # this session's pid, for a restart
+# One command line: the session in the background, its pid kept for a restart.
+jitx design session my_pkg.main.MyDesign > .jitx/session.log 2>&1 & echo $! > .jitx/session.pid
 jitx design exec my_pkg.main.MyDesign scripts/place.py        # runs main(rd)
 jitx design exec my_pkg.main.MyDesign scripts/place.py -f fix # runs fix(rd)
 jitx design session --stop my_pkg.main.MyDesign
@@ -106,9 +106,11 @@ jitx design session --stop my_pkg.main.MyDesign
     (`sync(timeout=...)`, a counted retry).
   - One `exec` at a time, and one session per design: never start a
     second while one is alive. `exec` has no time limit of its own: run
-    each under one (your command tool's timeout, or `timeout` where the
-    shell has it), and end an `exec` that passes it before you send
-    another or restart.
+    each under one sized to the step (a script on a large design can
+    rightly run for minutes), with your command tool's timeout or
+    `timeout` where the shell has it. Ending an `exec` does not end its
+    script, which keeps changing the board: after ending one, restart
+    the session before you send another.
   - A session can lose its connection with all of this kept: on a large
     design the session's own handling of one request can hold the loop.
     Restart, send the step in smaller requests, and if it still drops,
@@ -117,13 +119,15 @@ jitx design session --stop my_pkg.main.MyDesign
   `stopped: True` means a session took the request. `stopped: False`
   means nothing was stopped: no session is running, or one that is still
   starting or has lost its connection did not receive the request. Then
-  end the process you started and no other: take its pid from
-  `.jitx/session.pid`, check that `ps -o command= -p <pid>` still shows
-  this design's `jitx design session`, and `kill <pid>`. Never pick a
-  session by name (`pgrep -f`, `pkill`): the pattern also matches other
-  designs' and other projects' sessions. A session you did not start is
-  the user's: ask before ending it. Start the new session only once
-  `kill -0 <pid>` fails.
+  end the process you started and no other. Take its pid from
+  `.jitx/session.pid` and run `ps -o command= -p <pid>`. If it shows this
+  design's `jitx design session`, `kill <pid>` and start the new session
+  only once `kill -0 <pid>` fails. If it shows nothing, or another
+  program, that session has already ended. With no pid on file you
+  cannot tell that none is left: ask the user before starting another.
+  Never pick a session by name (`pgrep -f`, `pkill`): the pattern also
+  matches other designs' and other projects' sessions. A session you did
+  not start is the user's: ask before ending it.
 
 ## Requests
 

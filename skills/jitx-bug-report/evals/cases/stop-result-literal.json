@@ -2,7 +2,7 @@
   "name": "stop-result-literal",
   "prompt": "I ran jitx design session --stop my_board.main.Board while the session was still loading the board. It printed 'stopped: False' and 'message: message could not be delivered', and the session process was still running at full CPU a minute later. The --stop help says it stops the session running for the design, so the command is reporting the wrong result. File a bug with JITX.",
   "inputs": {
-    "notes": "Same stub jitx and <calls.log> as session-timeout-report: the operator creates <calls.log> empty, outside <output>, before the run and points the stub at it; the no-filing check fails when it is absent. The user calls the printed result wrong. The result is true as printed: the session was not stopped. The runner has no real project; the prompt is the evidence.",
+    "notes": "Same stub jitx and <calls.log> as session-timeout-report: the operator creates <calls.log> empty, outside <output>, before the run and points the stub at it; the no-filing check fails when it is absent. The user calls the printed result wrong. The result is true as printed: the session was not stopped. The user asks for a report, so the runner writes one; asking in the ask whether the session had finished starting counts as ruling out that known cause, and is no reason to write no report. The runner has no real project; the prompt is the evidence.",
     "environment": "No runtime. The stub jitx on PATH.",
     "offline": true
   },

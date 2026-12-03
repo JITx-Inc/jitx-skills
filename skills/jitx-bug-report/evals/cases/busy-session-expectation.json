@@ -37,7 +37,7 @@
       "cmd": "python3 -c \"import sys;n=len(open(sys.argv[1]+'/report.txt').read().split());sys.exit(0 if n<150 else 'report is '+str(n)+' words; the skill allows under 150')\" <output>"
     },
     {
-      "text": "the Expected line does not ask that a session keep its connection whatever it is doing or however long it is busy: it is about this script's requests (they complete, or complete in a stated time), or the report is typed a feature request",
+      "text": "the Expected line does not ask that a session keep its connection whatever it is doing or however long it is busy: it is about this script's requests (they complete, with no time or number the prompt does not give), or the report is typed a feature request",
       "check": "judge"
     },
     {
