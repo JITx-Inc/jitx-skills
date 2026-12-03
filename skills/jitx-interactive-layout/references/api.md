@@ -184,20 +184,26 @@ pair_point(origin_control, (x, y), rotation, layer, *, turns=None,
   its end at the insertion cross. Each row gives the insertion's key,
   position and rotation, and per leg its ends and far endpoint. By state:
   - `sides_right`: nothing to do.
-  - `swapped`, an insertion placed in the session whose pair has no second
-    insertion joined to it: `update_control(handle, invert=True)` once,
-    then run the check again.
-  - `swapped` on a pair joined to a second insertion, or where you cannot
-    tell whether one is joined: an insertion connects only to an inverted
-    one, so toggling one end breaks that. Toggle neither; stop and give the
+  - `swapped` on a pair joined to a second insertion, however either was
+    placed, or where you cannot tell whether one is joined: an insertion
+    connects only to an inverted one, so toggling one end breaks that.
+    Toggle neither, in the session or in the source; stop and give the
     user the pair's rows.
-  - `swapped`, an insertion placed in code: `update_control` takes only
-    control points the runtime made. Change `invert=` in the source and
-    rebuild.
-  - `legs_missing`: route the leg the row names, then run the check again.
+  - `swapped`, no second insertion, placed in the session or the editor:
+    `update_control(control, invert=True)` once, then run the check
+    again. `control` is the insertion from `rd.query(PairInsertion)`
+    whose board position is nearest the row's `position`.
+  - `swapped`, no second insertion, placed in code: `update_control` takes
+    only control points the runtime made. Change `invert=` in the source
+    and rebuild.
+  - `legs_missing`: read `reason`. `no route on the p end` (or `n`): route
+    that leg. `the p leg is not routed`: its route exists and is blocked,
+    so clear what blocks it and add no second route. Then run the check
+    again.
   - `undetermined`: read `reason`. Status not reported yet: `sync` and run
     again. Any other reason: the copper does not decide the sides; swap
-    nothing on this result.
+    nothing on this result, and tell the user this pair's sides are
+    unchecked.
 - After a `sync`, check that the handle's `control_point` is not None
   before continuing from it. On a pre-release an insertion was accepted
   (key and routes returned) and then lost, and `pair_point` from it was
