@@ -191,15 +191,17 @@ pair_point(origin_control, (x, y), rotation, layer, *, turns=None,
     user the pair's rows.
   - `swapped`, no second insertion, placed in the session or the editor:
     `update_control(control, invert=True)` once, then run the check
-    again. `control` is the insertion from `rd.query(PairInsertion)`
-    whose board position is nearest the row's `position`.
+    again. `control` is the `obj` of the `(trace, obj)` from
+    `rd.query(PairInsertion)` whose board position,
+    `(trace.transform * obj.transform).translation`, is nearest the row's
+    `position`.
   - `swapped`, no second insertion, placed in code: `update_control` takes
     only control points the runtime made. Change `invert=` in the source
     and rebuild.
   - `legs_missing`: read `reason`. `no route on the p end` (or `n`): route
-    that leg. `the p leg is not routed`: its route exists and is blocked,
-    so clear what blocks it and add no second route. Then run the check
-    again.
+    that leg. `the p leg is not routed` (or `n`): its route exists and is
+    blocked, so clear what blocks it and add no second route. Then run the
+    check again.
   - `undetermined`: read `reason`. Status not reported yet: `sync` and run
     again. Any other reason: the copper does not decide the sides; swap
     nothing on this result, and tell the user this pair's sides are

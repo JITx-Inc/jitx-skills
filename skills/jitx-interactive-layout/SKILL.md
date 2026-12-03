@@ -51,10 +51,10 @@ Work around these and say where they affected the result.
   session's Python state. If `exec` starts failing unexplained, restart the
   session. A failure that a restart and this skill do not explain:
   `jitx-bug-report`.
-- A large batch can stall the session long enough that the runtime drops
-  its connection (Session, below): a batch of a thousand or more deletes
-  can do this. Send large work in batches of tens of objects, deletes
-  included, with a `sync` between.
+- A large batch can stall the session long enough that it loses its
+  connection to the runtime (Session, below): a batch of a thousand or
+  more deletes can do this. Send large work in batches of tens of
+  objects, deletes included, with a `sync` between.
 
 ## Session
 
@@ -62,6 +62,7 @@ Work around these and say where they affected the result.
 mkdir -p .jitx
 jitx design build my_pkg.main.MyDesign        # once, if exec reports the board outdated
 jitx design session my_pkg.main.MyDesign > .jitx/session.log 2>&1 &
+echo $! > .jitx/session.pid                   # this session's pid, for a restart
 jitx design exec my_pkg.main.MyDesign scripts/place.py        # runs main(rd)
 jitx design exec my_pkg.main.MyDesign scripts/place.py -f fix # runs fix(rd)
 jitx design session --stop my_pkg.main.MyDesign
@@ -89,9 +90,9 @@ jitx design session --stop my_pkg.main.MyDesign
   report. The return value prints as JSON; keep it small.
 - `exec` does not put the script's folder on the import path; add it with
   `sys.path.insert`.
-- The runtime drops the connection of a session that stops answering it:
-  it cannot tell a busy session from a stuck one. The script in flight
-  fails, and every later `exec` fails with
+- A session that stops answering loses its connection to the runtime: a
+  busy session looks the same as a stuck one. The script in flight fails
+  or its `exec` never returns, and every later `exec` fails with
   `message could not be delivered`. The session answers from its event
   loop, so a script keeps that loop free and leaves nothing behind:
   - Write `def main(rd)`. `exec` runs a sync function in a worker thread
@@ -104,13 +105,25 @@ jitx design session --stop my_pkg.main.MyDesign
     subprocess left running, and no loop or wait without a limit
     (`sync(timeout=...)`, a counted retry).
   - One `exec` at a time, and one session per design: never start a
-    second while one is alive.
+    second while one is alive. `exec` has no time limit of its own: run
+    each under one (your command tool's timeout, or `timeout` where the
+    shell has it), and end an `exec` that passes it before you send
+    another or restart.
+  - A session can lose its connection with all of this kept: on a large
+    design the session's own handling of one request can hold the loop.
+    Restart, send the step in smaller requests, and if it still drops,
+    stop looking for the fault in your script: `jitx-bug-report`.
 - To restart a session, stop it and read the result as written.
   `stopped: True` means a session took the request. `stopped: False`
   means nothing was stopped: no session is running, or one that is still
   starting or has lost its connection did not receive the request. Then
-  find the process (`pgrep -f "jitx design session <design>"`), end it by
-  its pid, and start a new session only when none is left.
+  end the process you started and no other: take its pid from
+  `.jitx/session.pid`, check that `ps -o command= -p <pid>` still shows
+  this design's `jitx design session`, and `kill <pid>`. Never pick a
+  session by name (`pgrep -f`, `pkill`): the pattern also matches other
+  designs' and other projects' sessions. A session you did not start is
+  the user's: ask before ending it. Start the new session only once
+  `kill -0 <pid>` fails.
 
 ## Requests
 
