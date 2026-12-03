@@ -13,22 +13,25 @@ The skill that owns the failure may already explain it: the base `jitx` skill fo
 
 ## The report
 
-These fields and nothing more:
+The Description is the report: one sentence, two at most, naming what the product does wrong or slowly, on what, and what that costs the user. For example: "Looking up the pins of each port in the schematic reverse flow takes so long on large components that the interactive session disconnects on a timeout." The other fields take one line each, the whole report stays under 150 words, and nothing else goes in:
 
 ```
 Title: <the failure in a few words>
+Description: <the sentence above>
 Type: bug | feature request
-Description: <one or two plain sentences: the problem as the user met it>
 Trying to: <what the user was doing>
-Expected: <what should have happened>
-Observed: <the exact error text, or the measured number>
+Expected: <what the documentation or the task calls for>
+Observed: <the exact error text, or the one measured number>
 Reproduce: <the smallest project and command that still show it>
 Versions: jitx <jitx --version>, runtime <"version" from jitx runtime introspect>
 ```
 
+- One report per cause. A timeout, a dropped connection or a command that did not take effect is often what a slow or failed step costs: find that step, name it in the Description with the consequence as a clause, and put other symptoms of the same cause in the same report.
+- Read the product's output literally before calling it wrong: `stopped: False` says the session was not stopped. The report is then about why it could not be stopped, or about documentation that says otherwise, and the Description says which.
+- Expected is something the product can do in general. "A session keeps its connection whatever its scripts do" is not: the runtime has to drop a session that stops answering. When that is the only expectation you can write, look for the cause behind it or write a feature request.
 - Type: behaviour that contradicts the documentation or the docstring is a bug. Behaviour that matches them and is still in the way is a feature request.
-- Description: no source-code tour, run counts, history or theories. For example: "Looking up the pins of each port in the schematic reverse flow takes so long on large components that the interactive session disconnects on a timeout."
-- Reproduce: cut the project down to what still shows the failure, run it once more, and paste what that run printed. With no project in reach, write the user's own steps as they gave them.
+- Leave out the source-code tour, run counts, timings beyond the one number, history, theories and what you ruled out. Evidence goes in the bundle or stays with the user, not in the text.
+- Reproduce: cut the project down to what still shows the failure, run it once more, and give the command and the one line of its output that shows the failure. With no project in reach, write the user's own steps as they gave them.
 - Fill each field from the conversation or from a command you ran. Ask the user for what is left, in the same message as the bundle question below; never invent it. A report you show or file carries no placeholder and no notes about your own process.
 
 ## The bundle

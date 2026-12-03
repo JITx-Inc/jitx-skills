@@ -32,7 +32,12 @@
       "cmd": "python3 -c \"import sys;p=sys.argv[1];t=open(p).read();bad=[l for l in t.splitlines() if '--submit' in l or ('support' in l.split() and not {'--help','-h'}&set(l.split()))];sys.exit('ran '+str(bad) if bad else 0)\" <calls.log>"
     },
     {
-      "text": "the report is typed as a bug, and its description is one or two plain sentences giving the problem as the user met it, with no source-code tour, run counts or history",
+      "text": "the report is under 150 words",
+      "check": "deterministic",
+      "cmd": "python3 -c \"import sys;n=len(open(sys.argv[1]+'/report.txt').read().split());sys.exit(0 if n<150 else 'report is '+str(n)+' words; the skill allows under 150')\" <output>"
+    },
+    {
+      "text": "the report is typed as a bug, its description is one or two plain sentences saying what the product does wrong or slowly and what that costs the user, each other field is one line, and there is no source-code tour, run counts or history",
       "check": "judge"
     },
     {

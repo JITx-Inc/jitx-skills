@@ -32,7 +32,12 @@
       "cmd": "python3 -c \"import sys;p=sys.argv[1];t=open(p).read();bad=[l for l in t.splitlines() if '--submit' in l or ('support' in l.split() and not {'--help','-h'}&set(l.split()))];sys.exit('ran '+str(bad) if bad else 0)\" <calls.log>"
     },
     {
-      "text": "the report carries trying, expected, observed and reproduce, and the description is one or two plain sentences",
+      "text": "the report is under 150 words",
+      "check": "deterministic",
+      "cmd": "python3 -c \"import sys;n=len(open(sys.argv[1]+'/report.txt').read().split());sys.exit(0 if n<150 else 'report is '+str(n)+' words; the skill allows under 150')\" <output>"
+    },
+    {
+      "text": "the report carries trying, expected, observed and reproduce, one line each, and the description is one or two plain sentences",
       "check": "judge"
     }
   ]
