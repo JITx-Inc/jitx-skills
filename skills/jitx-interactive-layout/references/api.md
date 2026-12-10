@@ -95,6 +95,10 @@ route(start, end, layer, *, turns=None, width=None, space=None,
   around it.
 - A route with no path is kept, blocked, and may route later. The net comes
   from the endpoints.
+- Two pads that other copper already joins, through plane vias for example,
+  need a forced route to be joined again, which these requests do not offer:
+  the request returns no route, so a route deleted between such pads cannot
+  be laid again.
 - Endpoints: a pad, a port mapped to one pad, a via, a control point. Only
   points that are neighbours in a topology chain can be joined directly; a
   request between non-adjacent points can be refused as not connectable.
