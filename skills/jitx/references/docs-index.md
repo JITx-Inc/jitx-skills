@@ -155,5 +155,5 @@ When looking for specific topics:
 - **"How do I create a [package] landpattern?"** → Landpattern Generators
 - **"How do I connect [protocol]?"** → Protocols section
 - **"Show me an example of [component type]"** → Example Components
-- **"What's the keyboard shortcut for [action]?"** → `hotkeys.html`
+- **"What's the keyboard shortcut for [action]?"** → `user-interface/ui-commands/hotkeys.html`
 - **"How do I [UI action] in the board/schematic?"** → UI Commands

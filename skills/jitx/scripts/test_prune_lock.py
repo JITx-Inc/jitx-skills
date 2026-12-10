@@ -4,7 +4,7 @@
 The rule under test is the one that makes pruning safe: an entry a design uses is
 never removed. The plan tests run anywhere. The project test builds a scratch
 JITX project in a temp dir and runs the script as a user would; it needs a Python
-with jitx 4.6 and jitxlib-parts 2. Set JITX_PYTHON to one: the project tests then
+with jitx 4.8 and jitxlib-parts 2. Set JITX_PYTHON to one: the project tests then
 fail if it cannot import jitx. Without JITX_PYTHON they use the running
 interpreter, and are skipped when it has no jitx.
 """
@@ -325,7 +325,7 @@ SECOND = textwrap.dedent(
 
 
 @unittest.skipUnless(
-    JITX_PYTHON, "set JITX_PYTHON to a Python with jitx 4.6 and jitxlib-parts 2"
+    JITX_PYTHON, "set JITX_PYTHON to a Python with jitx 4.8 and jitxlib-parts 2"
 )
 class Project(unittest.TestCase):
     """The script against a real project: a removed component's entry goes, the

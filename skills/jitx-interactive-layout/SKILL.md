@@ -87,10 +87,6 @@ jitx design session --stop my_pkg.main.MyDesign
     loading, and a restart only starts the load again. Run `--ready`
     once more with a longer limit and `--timeout`; if that fails too,
     end the session (restart, below) and report what its log shows.
-  - `jitx` rejects `--ready` (`No such option`): retry a small `exec`
-    every 5 s instead, for a few minutes, longer as the design grows.
-    If none gets through, end the session (restart, below) and report
-    what its log shows.
 - Place the circuit before its parts. A component inside a circuit with
   no placement of its own (`.at(floating=True)`) has no frame for its
   position, and its placement is lost when the session restarts. Give
