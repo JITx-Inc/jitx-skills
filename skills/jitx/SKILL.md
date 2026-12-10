@@ -31,7 +31,7 @@ Commands are bash. In Windows PowerShell: use `python` for `python3`, activate w
 
 ### Step 1: CLI and packages
 
-In an existing project, activate its venv, read `jitx --version`, and ask before moving it to another line.
+In an existing project, activate its venv, read `jitx --version`, and ask before moving it to another line. On a yes, first change the `jitx` bound an earlier bundle wrote in its `pyproject.toml` (`jitx>=4.6,<4.7`) to `jitx>=4.8,<4.9`: Step 2's install cannot resolve against the old one.
 
 ```bash
 [ -d .venv ] || python3 -m venv .venv
@@ -55,7 +55,7 @@ pip install -e . "jitx>=4.8,<4.9" jitxlib-standard "jitxlib-parts>=2,<3"
 python -c "import jitxlib.landpatterns, jitxlib.parts"
 ```
 
-`jitx project layout init` writes a flat `<ns>/` package (not `src/<ns>/`) and `pyproject.toml`. Change its `jitx>=4.4.0,<5` to `jitx>=4.8,<4.9`; add `jitxlib-parts>=2,<3` to `dependencies`. A project an earlier bundle set up has `jitx>=4.6,<4.7` there: change it the same way once the user agrees to the move (Step 1), or this install fails. Without `pip install -e .`, `jitx find` exits 0 listing no designs (`import failed: ModuleNotFoundError`).
+`jitx project layout init` writes a flat `<ns>/` package (not `src/<ns>/`) and `pyproject.toml`. Change its `jitx>=4.4.0,<5` to `jitx>=4.8,<4.9`; add `jitxlib-parts>=2,<3` to `dependencies`. Without `pip install -e .`, `jitx find` exits 0 listing no designs (`import failed: ModuleNotFoundError`).
 
 Name a provider chain in `pyproject.toml`: without one, queries raise `NoChainConfigured`, unless an installed package publishes one (as `jitxlib-jlcpcb` does). Commit `parts/approved-parts.csv` (user-approved parts only) and the build-written `parts.lock.json` (never hand-made). If the user has none, copy in the example CSV from `jitxexamples` (`jitx-project-builder` Phase 0), telling them it is not an approval:
 
