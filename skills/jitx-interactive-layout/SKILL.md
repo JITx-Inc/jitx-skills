@@ -63,7 +63,7 @@ mkdir -p .jitx
 jitx design build my_pkg.main.MyDesign        # once, if exec reports the board outdated
 # One command line: the session in the background, its pid kept for a restart.
 jitx design session my_pkg.main.MyDesign > .jitx/my_pkg.main.MyDesign.log 2>&1 & echo $! > .jitx/my_pkg.main.MyDesign.pid
-jitx design session --ready my_pkg.main.MyDesign              # under a time limit, until ready: True
+jitx design session --ready my_pkg.main.MyDesign              # under a time limit; ready: True once scripts can run
 jitx design exec my_pkg.main.MyDesign scripts/place.py        # runs main(rd)
 jitx design exec my_pkg.main.MyDesign scripts/place.py -f fix # runs fix(rd)
 jitx design session --stop my_pkg.main.MyDesign
@@ -81,7 +81,6 @@ jitx design session --stop my_pkg.main.MyDesign
   thousand-ball BGA. Its `--timeout` (default 30 s) limits only the wait
   for a session to start listening; after that `--ready` waits for the
   load, however long.
-  - `ready: True`: scripts can run.
   - `ready: False` (exit 1), or your limit passes: check the process
     (`kill -0 <pid>`). Gone: the session ended, and `.jitx/<design>.log`
     says why; fix that before starting another. Still running: it is
@@ -89,8 +88,9 @@ jitx design session --stop my_pkg.main.MyDesign
     once more with a longer limit and `--timeout`; if that fails too,
     end the session (restart, below) and report what its log shows.
   - `jitx` rejects `--ready` (`No such option`): retry a small `exec`
-    every 5 s instead, for a few minutes, longer as the design grows,
-    then read the log.
+    every 5 s instead, for a few minutes, longer as the design grows.
+    If none gets through, end the session (restart, below) and report
+    what its log shows.
 - Place the circuit before its parts. A component inside a circuit with
   no placement of its own (`.at(floating=True)`) has no frame for its
   position, and its placement is lost when the session restarts. Give
