@@ -201,6 +201,16 @@ Example triggers:
 - "Use only JLCPCB basic parts for the passives"
 - "Make the JLCPCB order packet for this board"
 
+### jitx-bug-report
+
+Report a JITX bug or request a feature: a short report (type, description, what the user was trying, expected, observed, steps to reproduce, versions), shown to the user with the choice of a support bundle, and filed with `jitx support request` only on the user's answer.
+
+Example triggers:
+
+- "Report this to JITX"
+- "File a feature request for this"
+- "Send JITX a support bundle"
+
 ## Project Structure
 
 ```text
@@ -233,7 +243,8 @@ jitx-skills/
 │   ├── jitx-pin-assignment/
 │   ├── jitx-code-review/
 │   ├── jitx-mechanical/
-│   └── jitx-jlcpcb/
+│   ├── jitx-jlcpcb/
+│   └── jitx-bug-report/
 ├── scripts/
 │   └── validate_dual_plugin.py
 └── sample-project.md
