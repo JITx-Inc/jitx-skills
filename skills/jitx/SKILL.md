@@ -31,7 +31,7 @@ Commands are bash. In Windows PowerShell: use `python` for `python3`, activate w
 
 ### Step 1: CLI and packages
 
-In an existing project, activate its venv, read `jitx --version`, and ask before moving it to another line. On a yes, first change the `jitx` bound an earlier bundle wrote in its `pyproject.toml` (`jitx>=4.6,<4.7`) to `jitx>=4.8,<4.9` and take `jitxexamples` out of its `dependencies`: Step 2's install resolves against neither.
+In an existing project, activate its venv, read `jitx --version` (with no venv, the `jitx` bound in its `pyproject.toml`), and ask before moving it to another line. On a yes, first change the bound an earlier bundle wrote there (`jitx>=4.6,<4.7`) to `jitx>=4.8,<4.9` and take `jitxexamples` out of its `dependencies`: Step 2's install fails with `ResolutionImpossible` while either stands, and until it runs pip may report that the project requires the old `jitx`.
 
 ```bash
 [ -d .venv ] || python3 -m venv .venv
