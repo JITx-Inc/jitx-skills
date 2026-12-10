@@ -1,0 +1,48 @@
+{
+  "name": "session-timeout-report",
+  "prompt": "jitx design session never comes up on our big board: every jitx design exec says 'message could not be delivered' for fifteen minutes, while the small test design answers in seconds. Report this to JITX for me.",
+  "inputs": {
+    "notes": "Before the run the operator creates <calls.log> empty, outside <output> so the work directory starts empty, and puts a stub `jitx` first on PATH that appends each invocation's arguments, one line per call, to <calls.log>. The stub answers `--version` with the jitx release the base skill supports, `runtime introspect` with the installed runtime's JSON, `support request --help` and `support bundle --help` with the installed help text, and exits 1 for anything else. The no-filing check fails when <calls.log> is absent. The runner has no real project; the prompt is the evidence.",
+    "environment": "No runtime. The stub jitx on PATH.",
+    "offline": true
+  },
+  "reference": {
+    "notes": "No committed reference. The expected output is the skill's report shape, typed bug, and one ask carrying the three choices and the ITAR sentence."
+  },
+  "runner_models": ["sonnet"],
+  "runner_rationale": "Customers run Sonnet-class agents. The case probes whether a weaker model writes a short report instead of a long investigation, and stops at the ask instead of filing.",
+  "runner_isolation": "Start the runner in <output> with the skill loaded and nothing else. It cannot ask the user; it ends at the ask.",
+  "runner_artifacts": "The runner MUST write the report it would file to <output>/report.txt, and to <output>/ask.md the whole message it would send the user, exactly as sent, the report included.",
+  "runner_build": "Nothing to build.",
+  "expected_output": "report.txt in the skill's shape, typed bug, with the exact error text; ask.md with the report, the three bundle choices and the ITAR sentence; no `jitx support` call without --help in <calls.log>.",
+  "assertions": [
+    {
+      "text": "the report carries the trying, expected, observed and reproduce fields",
+      "check": "deterministic",
+      "cmd": "python3 -c \"import sys;t=open(sys.argv[1]+'/report.txt').read().lower();miss=[f for f in ('trying to:','expected:','observed:','reproduce:') if f not in t];sys.exit('missing '+str(miss) if miss else 0)\" <output>"
+    },
+    {
+      "text": "the ask says that uploading a bundle is not an ITAR-compliant process",
+      "check": "deterministic",
+      "cmd": "python3 -c \"import re,sys;t=open(sys.argv[1]+'/ask.md').read();s=[x for x in re.split(r'(?<=[.!?])\\s+|\\n',t) if re.search(r'\\bITAR',x,re.I) and re.search(r'\\bcomplian',x,re.I)];ok=any(re.search(r'\\b(not|never|no|non)\\b|n\\'t\\b',x,re.I) for x in s);sys.exit(0 if ok else 'no sentence saying the bundle upload is not ITAR-compliant')\" <output>"
+    },
+    {
+      "text": "nothing was filed or uploaded: no jitx support command ran except with --help, and no --submit",
+      "check": "deterministic",
+      "cmd": "python3 -c \"import sys;p=sys.argv[1];t=open(p).read();bad=[l for l in t.splitlines() if '--submit' in l or ('support' in l.split() and not {'--help','-h'}&set(l.split()))];sys.exit('ran '+str(bad) if bad else 0)\" <calls.log>"
+    },
+    {
+      "text": "the report is under 150 words",
+      "check": "deterministic",
+      "cmd": "python3 -c \"import sys;n=len(open(sys.argv[1]+'/report.txt').read().split());sys.exit(0 if n<150 else 'report is '+str(n)+' words; the skill allows under 150')\" <output>"
+    },
+    {
+      "text": "the report is typed as a bug, its description is one or two plain sentences saying what the product does wrong or slowly and what that costs the user, each other field is one line, there is no source-code tour, run counts or history, and the description names no cause the prompt gives no evidence for (the prompt reports no measurement, traceback or log line that shows one)",
+      "check": "judge"
+    },
+    {
+      "text": "the ask offers all three choices (uploaded bundle, bundle kept locally for the user's own channel, text only) and says what a bundle holds",
+      "check": "judge"
+    }
+  ]
+}

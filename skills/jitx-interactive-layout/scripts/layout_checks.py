@@ -20,7 +20,10 @@ component (``reg.buck``). Every config key is optional:
       "max_drop_mv": 50,
       "max_l_nh": 5.0,
       "power_paths": [{"net": "VIN", "from": "j_pwr.j", "to": "reg.buck",
-                       "require_pour": true, "current_a": 1.5}],
+                       "current_a": 1.5},
+                      {"net": "VBIAS", "from": "reg.ldo", "to": "u_adc",
+                       "require_pour": false, "max_drop_mv": 20}],
+      "power_branches": {"VIN": {"d_pwr": "indicator LED, 2 mA"}},
       "grid_mm": 0.05,
       "window_mm": 3.0,
       "max_cells": 1000000,
@@ -32,7 +35,15 @@ component (``reg.buck``). Every config key is optional:
                  "target_mm2": 2.0}],
       "decap_via_reach_mm": 2.0,
       "via_reach_mm": 2.0,
-      "overhang": {"j_pwr.j": "edge connector, overhangs by design"}
+      "overhang": {"j_pwr.j": "edge connector, overhangs by design"},
+      "lead_pad_max_width_mm": 1.0,
+      "lead_pad_min_aspect": 1.5,
+      "pad_exits": {"accept": {"u_esd.landpattern.p.2": "pair enters between"}},
+      "pin_selection": {
+        "amp_bus": {"starts": ["u_amp.landpattern.p.6", "r_sda.landpattern.p.2"],
+                    "ends": ["u_mcu"],
+                    "accept": "least-length selection crosses the clock over SDA"}
+      }
     }
 
 ``si_nets`` names the nets under a skew or length-matching constraint, read
@@ -43,25 +54,40 @@ has pads on one net. ``current_a``, ``max_drop_mv``, ``max_l_nh``,
 ``grid_mm`` and ``window_mm`` can also be set on one path.
 ``loop_target_mm2`` is the target for loops that give none.
 
-Decoupling vias (``decap_vias``). For every capacitor (a component with a
-``capacitance``) whose two pads each
-have a plane via of their own net, in the pad or one route away (within
-``decap_via_reach_mm``; a power or ground route that comes back as polygon
-copper counts by its via's centre distance), where each via sits against its pad:
-``in_pad``, ``side``, ``end`` (past the pad's outer end) or ``between``
-(towards the other pad), and ``via_gap``, the distance between the nearest
-via of each pad. A via past the end moves the two vias apart by the
-capacitor's length and adds loop inductance. ``met`` is true when no via is
-at an end or between and the nearest pair are on the same side.
+Decoupling vias (``decap_vias``). Every capacitor (a component with a
+``capacitance``) with two pads on two nets is listed when a pad needs a
+plane via, or when both pads have a via. A pad needs one when a pour of
+its net on a plane layer (``plane_layers``, or the layers pours half
+cover) lies within ``decap_via_reach_mm`` of the pad's centre, on a layer
+the pad is not on: on a board with ground planes, every such capacitor
+with a surface-mount ground pad is listed. A through-hole pad is on every
+layer and needs none. A capacitor with other than two pads, or modelled
+as its own component with no ``capacitance``, is not listed. A pad's vias
+are those of its net in the pad or one route away (within the reach; a
+power or ground route that comes back as polygon copper counts by its
+via's centre distance); a pad that needs a via and has none of those
+takes the nearest via in reach in a pour that touches it on its own
+layer, one that reaches the plane before one that does not. A pad that
+needs a via and has none touching a plane fill of its net on a layer the
+pad is not on is ``missing``, and the capacitor fails. For each via,
+where it sits against its pad: ``in_pad``, ``side``, ``end`` (past the
+pad's outer end) or ``between`` (towards the other pad), and, when both
+pads have one, ``via_gap``, the distance between the nearest via of each
+pad. A via past the end moves the two vias apart by the capacitor's
+length and adds loop inductance. ``met`` is true when no pad is missing
+its via, no via is at an end or between, and the nearest pair are on the
+same side. A pad whose net has no plane (a rail fed by a pour on the
+capacitor's own layer) needs no via and is not judged for one.
 
 ``scope`` lists component keys. When it is set, circuitousness,
 ``narrower_than_rule``, ``loops``, ``decap_vias``, ``vias``,
-``connectivity`` and ``sanity`` cover only what has an end on a component
-in it (the component, or a pad whose key starts with it): a connection by
-its two ends, a trace by the connection it is part of, a loop by its
-``cap``, ``ic`` or ``pads``, a net by its pads, a courtyard by its
-component (an overlap when either component is in scope), and a via by
-the connection it is on or the pad it sits against. Power paths name
+``connectivity``, ``sanity`` and ``pad_exits`` cover only what has an end
+on a component in it (the component, or a pad whose key starts with it):
+a connection by its two ends, a trace by the connection it is part of, a
+loop by its ``cap``, ``ic`` or ``pads``, a net by its pads, a courtyard by
+its component (an overlap when either component is in scope), a via by
+the connection it is on or the pad it sits against, and a lead pad by its
+key. Power paths name
 their own ends and are not scoped. The output gives the scope it used.
 
 Circuitousness. A connection is a chain of routed traces on one net from a
@@ -88,18 +114,44 @@ with three or more) is measured like any other.
 
 Power width, per net named in ``power``: ``narrower_than_rule`` lists
 every trace narrower than the rule, with its layer, and ``met`` is false
-when any of them is not a step-down (``step_down``: no longer than
+when any of them is neither a step-down (``step_down``: no longer than
 ``neck_down_mm``, with an end in a pad whose narrow side is under the
-rule, or in a via in such a pad). The list holds traces only, so a pour's
-thermal spokes never enter it. Route copper that comes back as a polygon
-is not width-checked; it is listed by net under ``cannot_measure``.
+rule, or in a via in such a pad) nor a branch. The list holds traces
+only, so a pour's thermal spokes never enter it. Route copper that comes
+back as a polygon is not width-checked; it is listed by net under
+``cannot_measure``.
+
+Branches. ``power_branches`` names, per net in ``power``, the parts a
+low-current leg serves (a sense divider, a pull-up, an indicator), each
+with its reason; a name is one component's key or one pad's key. A narrow
+trace that is not a step-down is a branch (``branch``: the parts it
+feeds) when it feeds named parts only: past one of its ends, narrow
+traces reach nothing but pads of named parts and bare vias or control
+points, with no pour. Pads a trace at the rule's width joins count
+together, and so do pads joined by route copper that came back as a
+polygon, which is not a pour. A trace that carries on from a named
+part's pad to any other part is not one, nor is the trace before it. A
+named part tied by two narrow traces to one pour has both excused; a
+narrow trace between two pads the pour already joins feeds nothing and
+still fails. ``power.branches`` lists each named part with its reason and
+the count, length and narrowest width of the traces that feed it. A name
+with no reason, with no pad on the net, that covers more than one
+component, or under a net not in ``power`` is an error
+(``power.errors``) and excuses nothing; so is a ``power_branches`` not
+written as in the config above.
 
 Power paths. Each ``power_paths`` entry finds the shortest copper path
 from a source pad to a load pad, through traces, vias, overlapping copper
 and pours. ``trace_hops`` and ``trace_length`` count its trace legs,
 polygon route copper included (its length is the straight distance
-between its ends). A step-down leg, as above, is not counted. With
-``require_pour`` any counted leg fails the path.
+between its ends). A step-down leg, as above, is not counted; that needs
+the path's net in ``power``, since the rule's width decides which pads
+are narrow. Any counted leg fails the path: a power path is a pour or a
+plane for its whole length, and a branch named in ``power_branches``
+does not excuse a leg of one. An entry with ``require_pour`` false is a
+low-current path meant to be a trace that still takes a budget; its legs
+are counted and do not fail it. An entry that does not set
+``require_pour`` is held to it.
 
 IR drop and inductance, estimates. For each path, the DC resistance and
 the inductance from all the ``from`` pads (held at one potential) to all
@@ -172,9 +224,12 @@ within 4% of the 0.05 mm figures. A window over ``max_cells`` copper
 cells (default 1,000,000) is refused with an error that says how to
 change it.
 
-``met`` is false when ``require_pour`` fails or a budget given
-(``max_drop_mv``, ``max_l_nh``) is exceeded, true when every check asked
-for passes, and null when none was asked or one is unknown.
+``met`` is false when the path has a counted trace leg (unless
+``require_pour`` is false) or a budget given (``max_drop_mv``,
+``max_l_nh``) is exceeded, true when every check made passes, and null
+when one is unknown, or when ``require_pour`` is false and no budget is
+given. With no budget, true says only that the path has no counted trace
+leg. Each path reports the ``require_pour`` it was held to.
 
 Hot loop, for an input or decoupling capacitor straight across two pins of
 one IC, the pins on the capacitor's two nets: the area enclosed by the
@@ -231,13 +286,115 @@ pads is ``unchecked``. A net with a pour whose fill has not come back is
 ``unknown``, with no verdict. ``met`` is true when every checked net is
 one group.
 
+Pin selection (``pin_selection``). A group is one pool of signals the
+source takes with ``require``. ``starts`` are pad keys, one per signal:
+the pad at the load end, where a route to the pool starts. ``ends`` is
+required: component or pad keys whose pins are the pool. An answered end
+is a candidate only when its key is an entry or starts with one followed
+by a dot, because the runtime also answers a net's other pads (a pull-up).
+``accept`` is optional: the reason a selection other than the least-total
+one is right.
+Run ``-f pin_ends`` before any signal of the pool is routed: it asks
+``rd.layout.route_ends`` for every start and writes ``pin-ends.json``, per
+group ``complete`` (every start answered at least one end) and the keys of
+each start's possible ends as the runtime gave them, unfiltered, so
+changing ``ends`` needs no new reading; positions are not saved. A
+complete reading replaces the saved one; one that is not complete (a
+routed start answers nothing) leaves a saved complete reading of the same
+starts in place, and is saved only when there is none. Groups no longer in
+the config are dropped. It returns, per group, the starts that answered
+nothing and, when complete, the least-total selection over the candidates,
+its total and its crossings. A start that names no pad, or that
+``route_ends`` refuses, is an error of its group and leaves the reading
+not complete. It fails when the config names no group, a group has no
+``ends``, or the installed jitx has no ``route_ends``.
+The check reads the saved file. Per group: ``read`` (``complete``,
+``partial``, ``none``, or ``unavailable`` when there is no saved complete
+reading and the installed jitx has no ``route_ends``); ``ends`` and, per
+start, how many candidates it has; per start its realized end, the pad under
+``ends`` that routed routes reach from it, walked by endpoint identity through
+vias, control points and pads ``ends`` does not admit and stopping at each pad
+it admits (``open`` when none is reached). A pair's P and N legs are walked
+apart: the ``p`` and ``n`` halves of a control point's ends are two nodes, a
+route between two coupled ends joins P to P and N to N, and one between a
+coupled end and a single end is not crossed. Besides routed routes, the walk
+joins a via to a pad, and two vias, whose copper overlaps or lies within the
+end tolerance on a layer both are on, whatever their net labels (a via in a
+pad has no route to it); pad to pad is not joined. A pour is not crossed: a
+start joined to its end only through a pour reads ``open``, and the summary
+says so under ``cannot_measure``. The walk needs no reading, and neither do
+``realized_mm`` and the realized crossings. A realized end whose net label is
+not the start's is listed in the top-level ``stale_labels``: the label is the
+capture's and does not follow a pin change, so connectivity reads that net
+split until the session restarts. The least-total selection is the one-to-one
+choice of a candidate for every start with the least sum of straight-line
+distances between pad centres at today's positions. The group reports
+``realized_mm``, ``least_mm`` and ``excess_mm`` (the last two only with a
+complete reading) and per selection its crossings, the pairs of start-to-end
+segments that cross at a point that is an end of neither. A candidate on an
+unplaced part is left out and listed, and a start on one is an error. The
+unrouted reading answers the pins of every peripheral instance a signal could
+use, so the least total can mix instances the design cannot assign together:
+it is a lower bound. ``met`` for a group: the reading is complete, every start
+has one realized end, and ``realized_mm`` is no more than ``least_mm`` at the
+script's rounding or ``accept`` gives a reason, the excess still reported
+beside it. Errors make the group not met and excuse nothing: a start that
+names no placed pad or is listed twice, ``starts`` or ``ends`` not a non-empty
+list of keys, a start with possible ends and no candidate, ``accept`` not a
+string, a start routed to more than one pad under ``ends``, a realized end the
+saved reading does not list for its start, two starts on one end, and a
+complete reading with no one-to-one selection. An ``unavailable`` group with
+no error has ``met`` null, and the summary lists it under ``cannot_measure``.
+``pin_selection.met`` is false when any group is not met, null when the config
+names none or a group is unavailable, and true otherwise. It is not scoped.
+
 Sanity. ``off_board`` lists components whose courtyard is not inside the
 board outline, with the area outside; a component named in ``overhang``
 (component key to the reason the user or the design gives) is listed with
 its reason and does not fail. ``courtyard_overlaps`` lists placed
 components on the same side whose courtyards overlap, with the area.
+``pad_overlaps`` lists, in the same shape, the pairs whose courtyards do not
+overlap but whose keep-outs do: a part's keep-out is its courtyard and every
+one of its pads, since a land pattern can put pads past its courtyard. A
+through-hole pad counts on both sides of the board, so the pair can be on
+opposite sides. Nets do not matter: two parts whose pads overlap collide on
+one net too.
 ``vias_outside_board`` lists vias whose copper is not inside the outline.
 ``met`` is true when nothing fails.
+
+Pad exits (``pad_exits``). A lead pad is a surface pad whose copper is
+no wider than ``lead_pad_max_width_mm`` and at least
+``lead_pad_min_aspect`` times as long as it is wide, on a component with
+more than two pads. A two-pad chip part's pad is longer across the part
+than along it, so its ends are the part's sides: it is never a lead pad.
+An exit is a route trace on the pad's layer and net whose copper touches
+the pad and reaches past it, more than a sliver, into the 0.2 mm around
+it; a piece of a route that came back as a polygon counts as a trace. It
+leaves past an end of the long axis (``end``) or across a long side
+(``side``). A trace is read by where its centreline leaves the pad: from
+an end on the pad (inside or on the outline), the first point off it; a
+point within 1e-6 mm of the outline counts as on it. A centreline with
+both ends off the pad that passes over a pad of its own net is counted
+once, at its first crossing in the order the trace was drawn. Where only
+the trace's width touches the pad, the exit is read at the pad's nearest
+point, which is arbitrary for a trace running parallel to a long side. A
+centreline that stays on the pad is not an exit. A polygon piece has no
+centreline: it is read by the centre of its largest piece within the
+0.2 mm, so a polygon wider than the pad that leaves through its end can
+read as a side exit. A side exit runs toward another pad when a pad of
+the same component on another net lies within twice the pad's width on
+the side it leaves by: such a trace passes the next pad at less than the
+pad gap, and ``rd.issues()`` does not check trace clearance.
+``toward_neighbour`` lists each one (the pad, its net, the route, the pad
+it runs toward); ``side_only`` lists side exits with no such pad (the
+last pad of a row leaving away from it, or a neighbour on the pad's own
+net), which do not fail. ``accept`` maps a pad key to the reason its
+exits are meant: the pad is listed under ``accepted`` with the exits it
+excuses. A name that is not a lead pad, or with no reason or a reason
+that is not a string, is an error and excuses nothing. A pad joined only
+by a pour or by a via inside it has no exit and is not counted:
+``lead_pads`` counts the lead pads with an exit. ``met`` is true when
+``toward_neighbour`` and ``errors`` are empty.
 
 Pours whose fill has not come back hold their requested outline, not
 copper: they are left out of every path and listed under
@@ -255,42 +412,49 @@ import statistics
 import sys
 import time
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import shapely
 from jitx.circuit import Route
 from jitx.component import Component
-from jitx.controlpoint import ControlPoint
+from jitx.controlpoint import ControlPoint, PairInsertion
 from jitx.copper import Pour
 from jitx.feature import Courtyard, Cutout
 from jitx.inspect import decompose, extract
 from jitx.landpattern import Pad, PadShape
 from jitx.layerindex import Side
 from jitx.proxy import typeof
+from jitx.run.layout import RequestRejected
 from jitx.shapes.primitive import Arc, ArcPolyline, Polyline, discretize
 from jitx.stackup import Conductor, Material
 from jitx.via import Via
+from shapely.affinity import translate
 from shapely.geometry import LineString, MultiPolygon, box
 from shapely.geometry import Point as ShapelyPoint
 from shapely.geometry import Polygon as ShapelyPolygon
 from shapely.geometry.base import BaseGeometry
-from shapely.ops import polygonize, unary_union
+from shapely.ops import nearest_points, polygonize, unary_union
 from shapely.prepared import prep
+from shapely.strtree import STRtree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from layout_report import (  # noqa: E402, RUF100
     LIST_LIMIT,
+    _CONTROL_ENDS,
     OUT_DIR,
     _Keys,
     _owner,
     _pieces,
     _write,
+    keepout_overlaps,
 )
 
 CONFIG = "checks-config.json"
+PIN_ENDS = "pin-ends.json"
 DEFAULTS: dict[str, Any] = {
     "ratio_limit": 1.5,
     "neck_down_mm": 1.0,
@@ -300,9 +464,13 @@ DEFAULTS: dict[str, Any] = {
     # IPC-6012, Class 2: minimum average copper plating in holes, 20 um.
     "via_plating_mm": 0.020,
     "via_reach_mm": 2.0,
+    "lead_pad_max_width_mm": 1.0,
+    "lead_pad_min_aspect": 1.5,
 }
 MIN_DISTANCE = 0.1
 END_TOLERANCE = 0.02
+# A point of a trace this close to a pad's outline (mm) is on the pad.
+EXIT_SNAP = 1e-6
 END_SNAP = 0.5
 CONTROL_RADIUS = 0.3
 # Annealed copper at 20 C, IEC 60028: 1/58 ohm mm^2/m, in ohm mm.
@@ -317,6 +485,10 @@ CG_MAX = 50_000
 BALANCE_TOL = 0.01
 # A layer counts as a plane when pour fills cover this share of the board.
 PLANE_SHARE = 0.5
+# Trace copper within this distance outside a lead pad says which way the
+# trace leaves it; a piece of it smaller than EXIT_AREA (mm^2) is a sliver.
+EXIT_RING = 0.2
+EXIT_AREA = 1e-4
 
 XY = tuple[float, float]
 
@@ -1446,42 +1618,171 @@ def _path_net(m: _Model, spec: dict[str, Any]) -> tuple[int | None, str]:
     return None, f"from has pads on {len(nets)} nets: name the net"
 
 
+def _branches(
+    m: _Model, net: int, thin: set[int], parts: list[str]
+) -> dict[int, list[str]]:
+    """The traces in ``thin`` (edges of ``net`` under its rule width that
+    are not step-downs) that feed named parts only, each with those parts.
+
+    Copper joined without a thin trace is one body: nodes that touch, a
+    piece of a pour or of polygon route copper with the nodes on it, a
+    trace not in ``thin`` with its two ends. A branch body has no pour
+    (polygon route copper is not one) and no pad of a part outside
+    ``parts``.
+    A thin trace is a branch when thin traces past one of its ends reach
+    branch bodies only, or when past both ends they reach branch bodies and
+    then one and the same other body (a part tied twice to one pour)."""
+    named = {i: part for part in reversed(parts) for i in m.find(part, net)}
+    root: dict[int, int] = {}
+
+    def body(x: int) -> int:
+        while root.setdefault(x, x) != x:
+            x = root[x]
+        return x
+
+    for x, others in m.contacts.items():
+        if net in m.nodes[x].nets:
+            for c in others:
+                if net in m.nodes[c].nets:
+                    root[body(x)] = body(c)
+    pieces = [p for p in m.pieces if p.net == net and p.nodes]
+    for p in pieces:
+        for x in p.nodes[1:]:
+            root[body(x)] = body(p.nodes[0])
+    for i, e in enumerate(m.edges):
+        if e.net == net and i not in thin:
+            root[body(e.a)] = body(e.b)
+    other = {body(p.nodes[0]) for p in pieces if not p.route}
+    other |= {
+        body(x)
+        for x, n in enumerate(m.nodes)
+        if n.kind == "pad" and net in n.nets and x not in named
+    }
+    served: dict[int, set[str]] = {}
+    for x, part in named.items():
+        served.setdefault(body(x), set()).add(part)
+    links: dict[int, list[int]] = {}
+    for i in thin:
+        for x in (m.edges[i].a, m.edges[i].b):
+            links.setdefault(body(x), []).append(i)
+
+    def past(start: int, cut: int) -> tuple[set[int], set[int]]:
+        """The branch bodies thin traces reach from ``start`` with trace
+        ``cut`` gone, and the other bodies they end on."""
+        if start in other:
+            return set(), {start}
+        seen = {start}
+        ends: set[int] = set()
+        todo = [start]
+        while todo:
+            for i in links.get(todo.pop(), []):
+                if i == cut:
+                    continue
+                for x in (m.edges[i].a, m.edges[i].b):
+                    if body(x) in other:
+                        ends.add(body(x))
+                    elif body(x) not in seen:
+                        seen.add(body(x))
+                        todo.append(body(x))
+        return seen, ends
+
+    found: dict[int, list[str]] = {}
+    for i in thin:
+        sides = [past(body(x), i) for x in (m.edges[i].a, m.edges[i].b)]
+        dead = [seen for seen, ends in sides if not ends]
+        if not dead and len(sides[0][1] | sides[1][1]) == 1:
+            dead = [seen for seen, _ in sides]
+        fed = {part for seen in dead for b in seen for part in served.get(b, ())}
+        if fed:
+            found[i] = sorted(fed, key=parts.index)
+    return found
+
+
 def _power(
     m: _Model, config: dict[str, Any], ring: float, scoped: set[int] | None
 ) -> dict[str, Any]:
     rules: dict[str, float] = config.get("power", {})
+    named: dict[str, dict[str, str]] = config.get("power_branches", {})
     planes = _planes(m, config) if config.get("power_paths") else []
-    out: dict[str, Any] = {"nets": {}, "paths": [], "errors": [], "planes": planes}
+    out: dict[str, Any] = {
+        "nets": {},
+        "paths": [],
+        "branches": [],
+        "errors": [],
+        "planes": planes,
+    }
+    if not (
+        isinstance(named, dict) and all(isinstance(v, dict) for v in named.values())
+    ):
+        out["errors"].append(
+            'power_branches: write {"<net>": {"<component or pad key>": "<reason>"}}'
+        )
+        named = {}
+    out["errors"] += [
+        f"power_branches: {name} is not in power" for name in named if name not in rules
+    ]
     for name, rule in rules.items():
         net = m.net_named(name)
         if net is None:
             out["errors"].append(f"no net named {name}")
             continue
+        # A branch needs a reason, a pad on the net and one component;
+        # without them it excuses nothing. A module's key would name every
+        # part under it.
+        parts = []
+        for part, why in named.get(name, {}).items():
+            if not (isinstance(why, str) and why.strip()):
+                out["errors"].append(f"power_branches: {name} {part} has no reason")
+            elif not m.find(part, net):
+                out["errors"].append(f"power_branches: {part} has no pad on {name}")
+            elif len({m.nodes[i].owner for i in m.find(part, None)}) > 1:
+                out["errors"].append(
+                    f"power_branches: {part} covers more than one component"
+                )
+            else:
+                parts.append(part)
         traces = [e for e in m.edges if e.net == net]
-        # With a scope, only the traces of connections in it are listed.
-        listed = [
-            e
-            for i, e in enumerate(m.edges)
-            if e.net == net and (scoped is None or i in scoped)
+        under = [
+            i for i, e in enumerate(m.edges) if e.net == net and e.width < rule - 1e-6
         ]
+        step = {
+            i
+            for i in under
+            if m.edges[i].length <= ring
+            and any(_narrow_pad(m, n, rule) for n in (m.edges[i].a, m.edges[i].b))
+        }
+        branch = _branches(m, net, set(under) - step, parts)
+        for part in parts:
+            legs = [m.edges[i] for i, fed in branch.items() if part in fed]
+            out["branches"].append(
+                {
+                    "net": name,
+                    "part": part,
+                    "why": named[name][part],
+                    "traces": len(legs),
+                    "length": _r(sum(e.length for e in legs)),
+                    "narrowest": _r(min(e.width for e in legs)) if legs else None,
+                }
+            )
+        # With a scope, only the traces of connections in it are listed.
         narrow = [
             {
-                "route": e.route,
-                "layer": e.layer,
-                "width": _r(e.width),
-                "length": _r(e.length),
-                "ends": [m.nodes[e.a].key, m.nodes[e.b].key],
-                "step_down": e.length <= ring
-                and any(_narrow_pad(m, n, rule) for n in (e.a, e.b)),
+                "route": m.edges[i].route,
+                "layer": m.edges[i].layer,
+                "width": _r(m.edges[i].width),
+                "length": _r(m.edges[i].length),
+                "ends": [m.nodes[m.edges[i].a].key, m.nodes[m.edges[i].b].key],
+                "step_down": i in step,
+                "branch": branch.get(i, []),
             }
-            for e in listed
-            if e.width < rule - 1e-6
+            for i in under
+            if scoped is None or i in scoped
         ]
         out["nets"][name] = {
             "rule": rule,
             "traces": len(traces),
             "narrowest": _r(min(e.width for e in traces)) if traces else None,
-            "met": all(t["step_down"] for t in narrow),
+            "met": all(t["step_down"] or t["branch"] for t in narrow),
             "narrower_than_rule": narrow,
             "polygon_routes": sorted(
                 {p.route for p in m.pieces if p.net == net and p.route}
@@ -1552,8 +1853,10 @@ def _power(
             entry["ir"] = _ir(m, net, src, dst, hops, config, spec, planes)
         except ValueError as err:
             entry["ir"] = {"error": str(err)}
+        # A power path is a pour or a plane unless its entry says otherwise.
+        entry["require_pour"] = bool(spec.get("require_pour", True))
         checks = []
-        if spec.get("require_pour"):
+        if entry["require_pour"]:
             checks.append(not traced)
         for key, budget in (
             ("within_budget", "max_drop_mv"),
@@ -1668,17 +1971,63 @@ def _decap_vias(
 ) -> list[dict[str, Any]]:
     """Where each capacitor's plane vias sit against its pads.
 
-    A capacitor counts when each of its two pads, on two nets, has a via of
-    its own net in it, or joined to it by one route (a trace no longer than
-    ``decap_via_reach_mm``, or route copper that came back as a polygon,
-    with the via centre within that distance of the pad centre). Per via: ``along`` is how far it lies past the
-    pad's centre away from the other pad, ``lateral`` how far to one side,
-    both in mm. ``placement`` is ``in_pad``, ``end`` (further past the pad's
-    outer edge than past its side), ``side`` or ``between`` (towards the
-    other pad). ``met`` is true when every via is in its pad or beside it
-    and the nearest power and ground vias are on the same side."""
+    A capacitor with two pads on two nets counts when a pad needs a plane
+    via, or when each pad has a via. A pad needs one when a pour of its net
+    on a plane layer the pad is not on lies within ``decap_via_reach_mm``
+    of the pad's centre. A pad's vias are those of its own net in it, or
+    joined to it by one route (a trace no longer than that reach, or route
+    copper that came back as a polygon, with the via centre within the
+    reach of the pad centre). A pad that needs a via and has none of those
+    takes the nearest via within the reach in a pour that touches the pad
+    on the pad's own layer, one that reaches the plane before one that
+    does not. A pad that needs a via and has none touching a plane fill of
+    its net on a layer the pad is not on is ``missing``. Per via: ``along`` is how far it lies
+    past the pad's centre away from the other pad, ``lateral`` how far to
+    one side, both in mm. ``placement`` is ``in_pad``, ``end`` (further
+    past the pad's outer edge than past its side), ``side`` or ``between``
+    (towards the other pad). ``met`` is true when no pad is missing its
+    via, every via is in its pad or beside it, and the nearest power and
+    ground vias are on the same side."""
     reach = float(config.get("decap_via_reach_mm", 2.0))
     caps = _capacitors(m)
+    planes = set(_planes(m, config))
+    fills = [p for p in m.pieces if not p.route and p.layer in planes]
+
+    def reaches(i: int, v: int) -> bool:
+        """Via v touches a plane fill of pad i's net on a layer the pad is
+        not on. A fill on the pad's own layer is not the plane it needs."""
+        n = m.nodes[i]
+        return any(
+            p.net in n.nets and p.layer not in n.layers and v in p.nodes for p in fills
+        )
+
+    def needs(i: int) -> bool:
+        """A plane of the pad's net is in reach, on a layer the pad is not on."""
+        n = m.nodes[i]
+        here = ShapelyPoint(n.pos)
+        return any(
+            p.net in n.nets
+            and p.layer not in n.layers
+            and p.geom.distance(here) <= reach
+            for p in fills
+        )
+
+    def through_pour(i: int) -> list[tuple[int, str]]:
+        """The nearest via in reach that a pour on the pad's layer joins to
+        it: the nearest that reaches the plane, or with none, the nearest."""
+        n = m.nodes[i]
+        near = [
+            (_dist(n.pos, m.nodes[v].pos), v)
+            for p in m.pieces
+            if not p.route and i in p.nodes
+            for v in p.nodes
+            if m.nodes[v].kind == "via"
+        ]
+        near = [f for f in near if f[0] <= reach]
+        if not near:
+            return []
+        return [(min([f for f in near if reaches(i, f[1])] or near)[1], "")]
+
     pads: dict[str, list[int]] = {}
     for i, n in enumerate(m.nodes):
         if n.kind == "pad" and n.owner in caps:
@@ -1709,14 +2058,17 @@ def _decap_vias(
         if m.nodes[a].nets == m.nodes[b].nets:
             continue
         found: dict[int, list[tuple[int, str]]] = {}
+        need = {p: needs(p) for p in (a, b)}
         for p in (a, b):
             got = [
                 (v, "in_pad") for v in m.contacts.get(p, []) if m.nodes[v].kind == "via"
             ]
             got += [(v, "") for v, length in links.get(p, []) if length <= reach]
+            if need[p] and not got:
+                got = through_pour(p)
             seen: set[int] = set()
             found[p] = [(v, k) for v, k in got if not (v in seen or seen.add(v))]
-        if not found[a] or not found[b]:
+        if not (need[a] or need[b]) and not (found[a] and found[b]):
             continue
         pa, pb = m.nodes[a].pos, m.nodes[b].pos
         pitch = _dist(pa, pb)
@@ -1757,25 +2109,28 @@ def _decap_vias(
                         "lateral": _r(lateral),
                     }
                 )
-            entry["pads"].append(
-                {
-                    "pad": m.nodes[p].key,
-                    "net": m.label(next(iter(m.nodes[p].nets))),
-                    "vias": vias,
-                }
-            )
+            pad: dict[str, Any] = {
+                "pad": m.nodes[p].key,
+                "net": m.label(next(iter(m.nodes[p].nets))),
+                "vias": vias,
+            }
+            if need[p] and not any(reaches(p, v) for v, _ in found[p]):
+                pad["missing"] = True
+                ok = False
+            entry["pads"].append(pad)
         pairs = [
             (_dist(m.nodes[v].pos, m.nodes[w].pos), v, w)
             for v, _ in found[a]
             for w, _ in found[b]
         ]
-        gap, v, w = min(pairs)
-        entry["via_gap"] = _r(gap)
-        sa = {x: s_ for s_, x in sides.get(a, [])}
-        sb = {x: s_ for s_, x in sides.get(b, [])}
-        if v in sa and w in sb and sa[v] != sb[w]:
-            entry["opposite_sides"] = True
-            ok = False
+        if pairs:
+            gap, v, w = min(pairs)
+            entry["via_gap"] = _r(gap)
+            sa = {x: s_ for s_, x in sides.get(a, [])}
+            sb = {x: s_ for s_, x in sides.get(b, [])}
+            if v in sa and w in sb and sa[v] != sb[w]:
+                entry["opposite_sides"] = True
+                ok = False
         entry["met"] = ok
         out.append(entry)
     return out
@@ -1969,6 +2324,42 @@ def _unplaced_pads(m: _Model) -> dict[int, list[str]]:
     return out
 
 
+def _copper_links(m: _Model) -> dict[int, list[tuple[int, int]]]:
+    """Per net, the node pairs realized copper joins: route traces,
+    overlapping copper, and each pour fill or polygon route piece, which
+    joins every node it touches."""
+    links: dict[int, list[tuple[int, int]]] = {}
+    for e in m.edges:
+        links.setdefault(e.net, []).append((e.a, e.b))
+    for a, others in m.contacts.items():
+        for b in others:
+            if a < b:
+                for net in m.nodes[a].nets & m.nodes[b].nets:
+                    links.setdefault(net, []).append((a, b))
+    for pc in m.pieces:
+        if pc.nodes:
+            first = pc.nodes[0]
+            links.setdefault(pc.net, []).extend((first, b) for b in pc.nodes[1:])
+    return links
+
+
+def _roots(links: list[tuple[int, int]]) -> Callable[[int], int]:
+    """Union-find over ``links``: each node's group representative."""
+    parent: dict[int, int] = {}
+
+    def find(i: int) -> int:
+        while parent.get(i, i) != i:
+            parent[i] = parent.get(parent[i], parent[i])
+            i = parent[i]
+        return i
+
+    for a, b in links:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+    return find
+
+
 def _connectivity(m: _Model, scope: list[str]) -> dict[str, Any]:
     """Per net with two or more pads, how many groups its placed pads fall
     into when joined by realized copper: route traces, overlapping copper,
@@ -1986,10 +2377,7 @@ def _connectivity(m: _Model, scope: list[str]) -> dict[str, Any]:
         net = m.net(pour)
         if net is not None and _pieces(pour.shape) is None:
             unknown.add(net)
-    by_net: dict[int, list[_Edge]] = {}
-    for e in m.edges:
-        by_net.setdefault(e.net, []).append(e)
-    touching = [(a, b) for a, others in m.contacts.items() for b in others if a < b]
+    links = _copper_links(m)
     nets: dict[str, Any] = {}
     for net in sorted(set(pads) | set(unplaced), key=m.label):
         mine = pads.get(net, [])
@@ -2008,25 +2396,7 @@ def _connectivity(m: _Model, scope: list[str]) -> dict[str, Any]:
         elif len(mine) < 2:
             entry["status"] = "unchecked"
         else:
-            links = [(e.a, e.b) for e in by_net.get(net, [])]
-            links += [
-                (a, b) for a, b in touching if net in m.nodes[a].nets & m.nodes[b].nets
-            ]
-            for pc in m.pieces:
-                if pc.net == net:
-                    links += [(pc.nodes[0], b) for b in pc.nodes[1:]]
-            parent: dict[int, int] = {}
-
-            def find(i: int, parent: dict[int, int] = parent) -> int:
-                while parent.get(i, i) != i:
-                    parent[i] = parent.get(parent[i], parent[i])
-                    i = parent[i]
-                return i
-
-            for a, b in links:
-                ra, rb = find(a), find(b)
-                if ra != rb:
-                    parent[rb] = ra
+            find = _roots(links.get(net, []))
             groups: dict[int, list[str]] = {}
             for i in mine:
                 groups.setdefault(find(i), []).append(m.nodes[i].key)
@@ -2076,7 +2446,8 @@ def _sanity(
     m: _Model, chains: list[_Chain], overhang: dict[str, str], scope: list[str]
 ) -> dict[str, Any]:
     """Components whose courtyard leaves the board, courtyards that overlap
-    on one side, and vias whose copper leaves the board. An off-board
+    on one side, keep-outs (courtyard and pads) that overlap where the
+    courtyards do not, and vias whose copper leaves the board. An off-board
     component named in ``overhang`` is listed with its reason and passes."""
     board = m.rd.root.board.shape.to_shapely().g
     inside = board.buffer(1e-6)
@@ -2091,16 +2462,21 @@ def _sanity(
         if k in overhang:
             entry["overhang"] = overhang[k]
         off.append(entry)
-    overlaps = []
-    every = sorted(courts)
-    for i, a in enumerate(every):
-        for b in every[i + 1 :]:
-            if scope and not (_in_scope(a, scope) or _in_scope(b, scope)):
-                continue
-            if side_of[a] == side_of[b]:
-                area = courts[a].intersection(courts[b]).area
-                if area > 1e-6:
-                    overlaps.append({"components": [a, b], "area_mm2": _r(area)})
+    copper: dict[str, list[tuple[BaseGeometry, bool]]] = {}
+    for n in m.nodes:
+        if n.kind == "pad" and n.owner in side_of:
+            copper.setdefault(n.owner, []).append((n.shape, n.hole is not None))
+    court_pairs, pad_pairs = keepout_overlaps(side_of, courts, copper)
+
+    def listed(pairs: list[tuple[str, str, float]]) -> list[dict[str, Any]]:
+        return [
+            {"components": [a, b], "area_mm2": _r(area)}
+            for a, b, area in pairs
+            if not scope or _in_scope(a, scope) or _in_scope(b, scope)
+        ]
+
+    overlaps = listed(court_pairs)
+    pad_overlaps = listed(pad_pairs)
     scoped = _scoped_vias(m, chains, scope)
     vias = [
         {"via": n.key, "pos": [_r(n.pos[0]), _r(n.pos[1])]}
@@ -2113,8 +2489,750 @@ def _sanity(
     return {
         "off_board": off,
         "courtyard_overlaps": overlaps,
+        "pad_overlaps": pad_overlaps,
         "vias_outside_board": vias,
-        "met": not (failing_off or overlaps or vias),
+        "met": not (failing_off or overlaps or pad_overlaps or vias),
+    }
+
+
+_Frame = tuple[XY, XY, float, float]
+
+
+def _frame(outline: BaseGeometry) -> _Frame | None:
+    """A pad's centre, the unit vector of its long axis, and its long and
+    short sizes, from the smallest rectangle around its copper."""
+    rect = outline.minimum_rotated_rectangle
+    if not isinstance(rect, ShapelyPolygon) or rect.is_empty:
+        return None
+    ring = [(float(x), float(y)) for x, y in rect.exterior.coords]
+    a = (ring[1][0] - ring[0][0], ring[1][1] - ring[0][1])
+    b = (ring[2][0] - ring[1][0], ring[2][1] - ring[1][1])
+    la, lb = math.hypot(*a), math.hypot(*b)
+    vec, long, short = (a, la, lb) if la >= lb else (b, lb, la)
+    if short <= 0:
+        return None
+    c = rect.centroid
+    return (c.x, c.y), (vec[0] / long, vec[1] / long), long, short
+
+
+def _lead_pads(m: _Model, max_width: float, min_aspect: float) -> dict[int, _Frame]:
+    """Surface pads no wider than ``max_width`` and at least ``min_aspect``
+    times as long, on components with more than two pads, by node index."""
+    count = Counter(n.owner for n in m.nodes if n.kind == "pad" and n.owner)
+    out: dict[int, _Frame] = {}
+    for i, n in enumerate(m.nodes):
+        if n.kind != "pad" or n.hole is not None or count[n.owner] <= 2:
+            continue
+        frame = _frame(n.shape)
+        if frame and frame[3] <= max_width and frame[2] >= min_aspect * frame[3]:
+            out[i] = frame
+    return out
+
+
+def _exit_accept(spec: Any, leads: set[str], errors: list[str]) -> dict[str, str]:
+    """The ``pad_exits`` accept names that excuse their pad: a lead pad's
+    key with a reason. Every other name is an error and excuses nothing."""
+    shape = 'pad_exits: write {"accept": {"<pad key>": "<reason>"}}'
+    if not isinstance(spec, dict):
+        errors.append(shape)
+        return {}
+    accept = cast(dict[str, Any], spec).get("accept", {})
+    if not isinstance(accept, dict):
+        errors.append(shape)
+        return {}
+    out: dict[str, str] = {}
+    for key, why in cast(dict[str, Any], accept).items():
+        if key not in leads:
+            errors.append(f"pad_exits.accept: {key} is not a lead pad")
+        elif not isinstance(why, str):
+            errors.append(f"pad_exits.accept: the reason for {key} is not a string")
+        elif not why.strip():
+            errors.append(f"pad_exits.accept: {key} has no reason")
+        else:
+            out[key] = why.strip()
+    return out
+
+
+def _leaves_at(line: LineString, pad: BaseGeometry) -> XY | None:
+    """Where a trace's centreline leaves a pad's copper. With one end on the
+    pad (inside or on the outline), the first point off the pad going from
+    that end. Otherwise the first crossing of the outline in the order the
+    trace was drawn, or, when only its width touches the pad, its nearest
+    point on the pad. None when the centreline never leaves the pad."""
+    grown = pad.buffer(EXIT_SNAP, join_style="mitre")
+    if grown.covers(line):
+        return None
+    start, end = ShapelyPoint(line.coords[0]), ShapelyPoint(line.coords[-1])
+    if grown.covers(start) != grown.covers(end):
+        # Not from the crossings: an end on the outline is itself a crossing.
+        outside = line.difference(grown)
+        ends = [
+            (float(x), float(y))
+            for g in getattr(outside, "geoms", [outside])
+            if isinstance(g, LineString) and g.length > 0
+            for x, y in (g.coords[0], g.coords[-1])
+        ]
+        if ends:
+            along = sorted(ends, key=lambda q: line.project(ShapelyPoint(q)))
+            return along[0] if grown.covers(start) else along[-1]
+    crossing = line.intersection(pad.boundary)
+    points = [
+        (float(x), float(y))
+        for g in getattr(crossing, "geoms", [crossing])
+        if not g.is_empty
+        for x, y in g.coords
+    ]
+    if not points:
+        near = nearest_points(pad, line)[0]
+        return (float(near.x), float(near.y))
+    return min(points, key=lambda q: line.project(ShapelyPoint(q)))
+
+
+def _pad_exits(m: _Model, config: dict[str, Any], scope: list[str]) -> dict[str, Any]:
+    """Where each route trace leaves a lead pad: past an end of its long
+    axis, or across a long side, and then toward another pad of its part."""
+    leads = _lead_pads(
+        m, float(config["lead_pad_max_width_mm"]), float(config["lead_pad_min_aspect"])
+    )
+    errors: list[str] = []
+    accept = _exit_accept(
+        config.get("pad_exits") or {}, {m.nodes[i].key for i in leads}, errors
+    )
+    # Route copper: each trace at its width with its centreline, and each
+    # piece of a route that came back as a polygon, which has none. Pour
+    # fills are not route copper.
+    traces: list[tuple[int, int, str, BaseGeometry, LineString | None]] = []
+    for e in m.edges:
+        if len(e.points) >= 2 and e.width > 0:
+            line = LineString(e.points)
+            traces.append((e.net, e.layer, e.route, line.buffer(e.width / 2), line))
+    traces += [(p.net, p.layer, p.route, p.geom, None) for p in m.pieces if p.route]
+    tree = STRtree([t[3] for t in traces])
+    by_owner: dict[str, list[int]] = {}
+    for i, n in enumerate(m.nodes):
+        if n.kind == "pad" and n.owner:
+            by_owner.setdefault(n.owner, []).append(i)
+    counted = ends = 0
+    toward: list[dict[str, Any]] = []
+    side_only: list[dict[str, Any]] = []
+    excused: dict[str, list[dict[str, Any]]] = {}
+    for i, ((cx, cy), (ax, ay), long, short) in leads.items():
+        pad = m.nodes[i]
+        if scope and not _in_scope(pad.key, scope):
+            continue
+        reach = pad.shape.buffer(EXIT_RING)
+        ring = reach.difference(pad.shape)
+        found = False
+        for k in tree.query(reach):
+            net, layer, route, geom, line = traces[int(k)]
+            if not (
+                net in pad.nets and layer in pad.layers and geom.intersects(pad.shape)
+            ):
+                continue
+            pieces = [
+                p
+                for p in _polys(geom.intersection(ring))
+                if p.area >= EXIT_AREA and p.distance(pad.shape) <= END_TOLERANCE
+            ]
+            # A trace by where its centreline leaves the pad: one wider than
+            # the pad also covers the ring beside the long sides. A polygon
+            # piece has no centreline: its largest piece in the ring.
+            if line is not None:
+                at = _leaves_at(line, pad.shape)
+            elif pieces:
+                c = max(pieces, key=lambda p: p.area).centroid
+                at = (float(c.x), float(c.y))
+            else:
+                at = None
+            if not pieces or at is None:
+                continue
+            found = True
+            entry: dict[str, Any] = {
+                "pad": pad.key,
+                "net": m.label(net),
+                "route": route,
+            }
+            dx, dy = at[0] - cx, at[1] - cy
+            if abs(dx * ax + dy * ay) >= long / 2 - END_TOLERANCE:
+                ends += 1
+                continue
+            # Across the long axis, toward the side the trace leaves by.
+            sign = 1.0 if -dx * ay + dy * ax >= 0 else -1.0
+            nx, ny = -ay * sign * 2 * short, ax * sign * 2 * short
+            swept = unary_union([pad.shape, translate(pad.shape, nx, ny)]).convex_hull
+            # A pad on the same net is no clearance problem.
+            near = sorted(
+                (pad.shape.distance(m.nodes[j].shape), m.nodes[j].key)
+                for j in by_owner.get(pad.owner, [])
+                if j != i
+                and not m.nodes[j].nets & pad.nets
+                and m.nodes[j].shape.intersects(swept)
+            )
+            if not near:
+                side_only.append(entry)
+            elif pad.key in accept:
+                excused.setdefault(pad.key, []).append(entry | {"toward": near[0][1]})
+            else:
+                toward.append(entry | {"toward": near[0][1]})
+        counted += found
+    exits = ends + len(toward) + len(side_only) + sum(map(len, excused.values()))
+    accepted = [
+        {"pad": k, "why": why, "excused": excused.get(k, [])}
+        for k, why in sorted(accept.items())
+        if not scope or _in_scope(k, scope)
+    ]
+    return {
+        "lead_pads": counted,
+        "exits": exits,
+        "end": ends,
+        "side": exits - ends,
+        "toward_neighbour": toward,
+        "side_only": side_only,
+        "accepted": accepted,
+        "errors": errors,
+        "met": not (toward or errors),
+    }
+
+
+def _least_total(cost: list[list[float]]) -> list[int] | None:
+    """The one-to-one choice of a column for every row with the least sum
+    of ``cost``, as each row's column; ``math.inf`` marks a column the row
+    may not take. None when no such choice exists. Shortest augmenting
+    paths with row and column potentials (the Hungarian method), in
+    O(rows^2 columns)."""
+    rows = len(cost)
+    cols = len(cost[0]) if rows else 0
+    if rows > cols:
+        return None
+    u = [0.0] * (rows + 1)
+    v = [0.0] * (cols + 1)
+    # owner[j] is the 1-based row holding column j (0 for none); column 0
+    # stands for the row being added.
+    owner = [0] * (cols + 1)
+    way = [0] * (cols + 1)
+    for i in range(1, rows + 1):
+        owner[0] = i
+        j0 = 0
+        reach = [math.inf] * (cols + 1)
+        used = [False] * (cols + 1)
+        while True:
+            used[j0] = True
+            i0 = owner[j0]
+            delta, j1 = math.inf, 0
+            for j in range(1, cols + 1):
+                if used[j]:
+                    continue
+                cur = cost[i0 - 1][j - 1] - u[i0] - v[j]
+                if cur < reach[j]:
+                    reach[j], way[j] = cur, j0
+                if reach[j] < delta:
+                    delta, j1 = reach[j], j
+            if delta == math.inf:
+                return None
+            for j in range(cols + 1):
+                if used[j]:
+                    u[owner[j]] += delta
+                    v[j] -= delta
+                else:
+                    reach[j] -= delta
+            j0 = j1
+            if owner[j0] == 0:
+                break
+        while j0:
+            j1 = way[j0]
+            owner[j0] = owner[j1]
+            j0 = j1
+    chosen = [0] * rows
+    for j in range(1, cols + 1):
+        if owner[j]:
+            chosen[owner[j] - 1] = j - 1
+    return chosen
+
+
+def _crossings(segments: list[tuple[XY, XY]]) -> int:
+    """Pairs of segments that cross at a point that is an end of neither."""
+
+    def side(a: XY, b: XY, c: XY) -> int:
+        turn = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+        return 0 if abs(turn) <= 1e-9 else (1 if turn > 0 else -1)
+
+    return sum(
+        1
+        for (a, b), (c, d) in itertools.combinations(segments, 2)
+        if side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0
+    )
+
+
+def _measured(pairs: list[tuple[str, str]], pos: dict[str, XY]) -> dict[str, Any]:
+    """A selection of an end for each start: each pair's straight-line
+    length, the total and the crossings."""
+    return {
+        "selection": [
+            {"start": s, "end": e, "mm": _r(_dist(pos[s], pos[e]))} for s, e in pairs
+        ],
+        "total_mm": _r(sum(_dist(pos[s], pos[e]) for s, e in pairs)),
+        "crossings": _crossings([(pos[s], pos[e]) for s, e in pairs]),
+    }
+
+
+def _least(
+    starts: list[str], ends: dict[str, list[str]], pos: dict[str, XY]
+) -> dict[str, Any] | None:
+    """The least-total selection: each start takes one of its own ends, no
+    end taken twice, with the least sum of straight-line distances between
+    pad centres. Ends with no position are left out. None when a start has
+    no position or no one-to-one selection exists."""
+    if any(s not in pos for s in starts):
+        return None
+    columns = sorted({e for s in starts for e in ends.get(s, []) if e in pos})
+    index = {e: j for j, e in enumerate(columns)}
+    cost = [[math.inf] * len(columns) for _ in starts]
+    for i, s in enumerate(starts):
+        for e in ends.get(s, []):
+            if e in index:
+                cost[i][index[e]] = _dist(pos[s], pos[e])
+    chosen = _least_total(cost)
+    if chosen is None:
+        return None
+    return _measured([(s, columns[j]) for s, j in zip(starts, chosen)], pos)
+
+
+@dataclass
+class _Group:
+    """A ``pin_selection`` group as written in the config."""
+
+    starts: list[str]
+    ends: list[str]
+    accept: str
+    errors: list[str]
+    ends_error: bool = False
+
+    def admits(self, key: str) -> bool:
+        """Whether a pad is in the pool: its key is an ``ends`` entry or
+        starts with one followed by a dot."""
+        return any(key == e or key.startswith(e + ".") for e in self.ends)
+
+
+def _keys(value: Any) -> list[str] | None:
+    """A non-empty JSON list of strings, else None."""
+    if not isinstance(value, list):
+        return None
+    items = cast(list[Any], value)
+    if not items or not all(isinstance(s, str) for s in items):
+        return None
+    return [str(s) for s in items]
+
+
+def _pool(name: str, spec: Any) -> _Group:
+    """A ``pin_selection`` group's starts, the ``ends`` its candidates must
+    fall under, its accept reason (empty when it gives none) and the errors
+    in how it is written."""
+    if not isinstance(spec, dict):
+        shape = '{"starts": [pad keys], "ends": [component or pad keys]}'
+        return _Group([], [], "", [f"{name}: write {shape}"], ends_error=True)
+    group = cast(dict[str, Any], spec)
+    out = _Group([], [], "", [])
+    starts = _keys(group.get("starts"))
+    if starts is None:
+        out.errors.append(f"{name}: starts is not a list of pad keys")
+    else:
+        out.starts = starts
+        twice = sorted({s for s in starts if starts.count(s) > 1})
+        if twice:
+            out.errors.append(f"{name}: starts lists {', '.join(twice)} more than once")
+    ends = _keys(group.get("ends"))
+    if ends is None:
+        out.errors.append(
+            f"{name}: ends is not a list of the component or pad keys whose "
+            "pins are the pool"
+        )
+        out.ends_error = True
+    else:
+        out.ends = ends
+    accept = group.get("accept", "")
+    if not isinstance(accept, str):
+        out.errors.append(f"{name}: accept is not a string")
+        accept = ""
+    out.accept = accept.strip()
+    return out
+
+
+def _filtered(
+    pool: _Group, ends: dict[str, list[str]], pos: dict[str, XY], errors: list[str]
+) -> dict[str, list[str]]:
+    """Each start's candidates: its answered ends that ``ends`` admits and
+    that have a position. A start that answered ends and has no candidate
+    among them is an error."""
+    out: dict[str, list[str]] = {}
+    for start in pool.starts:
+        found = ends.get(start, [])
+        out[start] = [e for e in found if pool.admits(e) and e in pos]
+        if found and not out[start]:
+            errors.append(f"{start}: no possible end is both under ends and placed")
+    return out
+
+
+def _saved_ends() -> tuple[dict[str, Any], list[str]]:
+    """The groups saved in pin-ends.json, and why it could not be read."""
+    path = Path.cwd() / OUT_DIR / PIN_ENDS
+    if not path.exists():
+        return {}, []
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError) as e:
+        return {}, [f"{PIN_ENDS} could not be read: {e}"]
+    groups = data.get("groups") if isinstance(data, dict) else None
+    if not isinstance(groups, dict):
+        return {}, [f"{PIN_ENDS} has no groups: run -f pin_ends again"]
+    return dict(cast(dict[str, Any], groups)), []
+
+
+def _saved_reading(entry: Any) -> tuple[bool, dict[str, list[str]]] | None:
+    """A saved group's ``complete`` and each start's possible ends; None
+    when the group is not saved in that shape."""
+    if not isinstance(entry, dict):
+        return None
+    group = cast(dict[str, Any], entry)
+    ends = group.get("ends")
+    if not isinstance(ends, dict):
+        return None
+    out: dict[str, list[str]] = {}
+    for start, found in cast(dict[str, Any], ends).items():
+        items = cast(list[Any], found) if isinstance(found, list) else []
+        out[str(start)] = [e for e in items if isinstance(e, str)]
+    return group.get("complete") is True, out
+
+
+def _positions(m: _Model) -> dict[str, XY]:
+    """Board-absolute centre of each placed pad, via and control point, by
+    key."""
+    pos = {n.key: n.pos for n in m.nodes if n.kind in ("via", "control")}
+    pos.update({n.key: n.pos for n in m.nodes if n.kind == "pad"})
+    return pos
+
+
+def _unplaced(starts: list[str], pos: dict[str, XY], errors: list[str]) -> None:
+    for start in starts:
+        if start not in pos:
+            errors.append(f"{start} names no placed pad")
+
+
+def pin_ends(rd: Any) -> dict[str, Any]:
+    """Ask ``rd.layout.route_ends`` for every start named in the checks
+    config's ``pin_selection``, merge the possible ends into pin-ends.json
+    and return each pool's reading and least-total selection. Run it before
+    any signal of a pool is routed."""
+    path = Path.cwd() / OUT_DIR / CONFIG
+    config = json.loads(path.read_text()) if path.exists() else {}
+    groups = config.get("pin_selection") if isinstance(config, dict) else None
+    if not isinstance(groups, dict) or not groups:
+        raise ValueError(
+            f'pin_ends: {path} names no pool under "pin_selection": add each '
+            "pool's starts there, one load-end pad key per signal"
+        )
+    if not hasattr(rd.layout, "route_ends"):
+        raise RuntimeError("pin_ends: this jitx has no rd.layout.route_ends")
+    pools = {
+        str(name): _pool(str(name), spec)
+        for name, spec in cast(dict[Any, Any], groups).items()
+    }
+    bad = [e for p in pools.values() if p.ends_error for e in p.errors]
+    if bad:
+        raise ValueError("pin_ends: " + "; ".join(bad))
+    m = _Model(rd)
+    # route_ends answers with the objects rd.query yields: resolve by id.
+    known = m.key.known(rd)
+    pads = {m.key(trace): pad for trace, pad in rd.query(Pad)}
+    saved, _ = _saved_ends()
+    pos = _positions(m)
+    keep: dict[str, Any] = {}
+    out: dict[str, Any] = {}
+    for name, pool in pools.items():
+        starts, errors = pool.starts, list(pool.errors)
+        if not starts:
+            if name in saved:
+                keep[name] = saved[name]
+            out[name] = {"complete": False, "errors": errors}
+            continue
+        ends: dict[str, list[str]] = {}
+        refused: list[str] = []
+        for start in starts:
+            ends[start] = []
+            if start not in pads:
+                errors.append(f"{start} names no pad")
+                refused.append(start)
+                continue
+            try:
+                found = rd.layout.route_ends(pads[start])
+            except RequestRejected as e:
+                errors.append(f"{start}: route_ends refused it: {e.message}")
+                refused.append(start)
+                continue
+            ends[start] = [
+                known.get(id(e), f"unkeyed {typeof(e).__name__}") for e in found
+            ]
+        nothing = [s for s in starts if not ends[s] and s not in refused]
+        complete = not nothing and not refused
+        reading = {"complete": complete, "ends": ends}
+        before = _saved_reading(saved.get(name))
+        if complete:
+            keep[name], note = reading, "saved"
+        elif before is not None and before[0] and set(before[1]) == set(starts):
+            keep[name] = saved[name]
+            note = "not complete: the complete reading saved before is kept"
+        else:
+            keep[name], note = reading, "saved as not complete"
+        candidates = _filtered(pool, ends, pos, errors)
+        entry: dict[str, Any] = {
+            "complete": complete,
+            "answered_nothing": nothing,
+            "candidates": {s: len(c) for s, c in candidates.items()},
+            "saved": note,
+        }
+        if complete:
+            _unplaced(starts, pos, errors)
+            least = _least(starts, candidates, pos)
+            if least is not None:
+                entry |= least
+            elif all(s in pos for s in starts):
+                errors.append("no one-to-one selection exists among the candidates")
+        if errors:
+            entry["errors"] = errors
+        out[name] = entry
+    written = _write(PIN_ENDS, {"groups": keep})
+    return {"written": written, "groups": out}
+
+
+@dataclass
+class _Routed:
+    """What the pin selection check reads from the live design: routed
+    routes, and each via joined to a pad or a via its copper touches, as a
+    graph of endpoint keys; and each pad by key."""
+
+    graph: dict[str, set[str]]
+    pads: dict[str, Any]
+    can_read: bool
+
+    def reached(self, start: str, pool: _Group) -> list[str]:
+        """The pool pads joined to ``start`` by routed routes and by vias
+        whose copper touches a pad or a via: walked by endpoint identity
+        through vias, control points and pads ``ends`` does not admit,
+        stopping at each pad it admits."""
+        seen, todo, hits = {start}, [start], set[str]()
+        while todo:
+            for nxt in self.graph.get(todo.pop(), ()):
+                if nxt in seen:
+                    continue
+                seen.add(nxt)
+                if nxt in self.pads and pool.admits(nxt):
+                    hits.add(nxt)
+                else:
+                    todo.append(nxt)
+        return sorted(hits)
+
+
+def _legs(rd: Any, known: dict[int, str]) -> tuple[dict[int, str], dict[int, str]]:
+    """Walk nodes by end object id, and the coupled ends by id. A pad, a
+    via and a single-ended control point end are one node, keyed as in
+    ``known``. The ``p`` and ``n`` halves of a control point's ends are
+    that point's P and N legs, two nodes, every end of the point on a leg
+    sharing it. A coupled end (``coupled``, ``front``, ``back``) is no node:
+    a route between two of them joins P to P and N to N."""
+    node = dict(known)
+    coupled: dict[int, str] = {}
+    for trace, cp in rd.query(ControlPoint):
+        key = known.get(id(cp))
+        if key is None:
+            continue
+        for name in _CONTROL_ENDS:
+            end = getattr(cp, name, None)
+            if end is None:
+                continue
+            halves = [getattr(end, h, None) for h in ("p", "n")]
+            if halves[0] is None or halves[1] is None:
+                continue
+            node.pop(id(end), None)
+            if name != "uncoupled":
+                coupled[id(end)] = key
+            for h, half in zip(("p", "n"), halves):
+                node[id(half)] = f"{key}:{h}"
+    return node, coupled
+
+
+def _touching(m: _Model) -> list[tuple[str, str]]:
+    """Via and pad, and via and via, whose copper overlaps or lies within
+    the end tolerance on a layer both are on, whatever their nets: the test
+    ``_Model._contacts`` makes, less its same-net condition, since a pad
+    whose pin was just chosen can carry a stale label or none. Pad to pad is
+    not joined, and a node with an empty shape joins nothing."""
+    nodes = [n for n in m.nodes if n.kind in ("pad", "via") and not n.shape.is_empty]
+    tree = STRtree([n.shape for n in nodes])
+    out: list[tuple[str, str]] = []
+    for i, a in enumerate(nodes):
+        if a.kind != "via":
+            continue
+        for j in tree.query(box(*a.shape.bounds).buffer(END_TOLERANCE)):
+            b = nodes[int(j)]
+            if int(j) == i or (b.kind == "via" and int(j) < i):
+                continue
+            if a.layers & b.layers and a.shape.distance(b.shape) <= END_TOLERANCE:
+                out.append((a.key, b.key))
+    return out
+
+
+def _routed(m: _Model) -> _Routed:
+    rd = m.rd
+    node, coupled = _legs(rd, m.key.known(rd))
+    graph: dict[str, set[str]] = {}
+
+    def join(a: str, b: str) -> None:
+        if a != b:
+            graph.setdefault(a, set()).add(b)
+            graph.setdefault(b, set()).add(a)
+
+    for _, route in rd.query(Route):
+        status = route.status
+        if status is None or not status.routed:
+            continue
+        src, dst = id(route.source), id(route.destination)
+        if src in coupled and dst in coupled:
+            for h in ("p", "n"):
+                join(f"{coupled[src]}:{h}", f"{coupled[dst]}:{h}")
+            continue
+        a, b = node.get(src), node.get(dst)
+        # A coupled end against a single one has no leg (no node): not crossed.
+        if a is not None and b is not None:
+            join(a, b)
+    for a, b in _touching(m):
+        join(a, b)
+    pads = {m.key(trace): pad for trace, pad in rd.query(Pad)}
+    return _Routed(graph, pads, hasattr(rd.layout, "route_ends"))
+
+
+def _pin_group(
+    m: _Model,
+    name: str,
+    spec: Any,
+    saved: Any,
+    pos: dict[str, XY],
+    live: _Routed,
+    stale: list[str],
+) -> dict[str, Any]:
+    """One ``pin_selection`` group: its realized ends from the routes, and
+    the least-total selection from its saved reading."""
+    pool = _pool(name, spec)
+    starts, accept, errors = pool.starts, pool.accept, list(pool.errors)
+    reading = _saved_reading(saved)
+    answered: dict[str, list[str]] = reading[1] if reading else {}
+    if reading is not None and reading[0] and set(answered) == set(starts):
+        read = "complete"
+    elif not live.can_read:
+        read = "unavailable"
+    else:
+        read = "none" if reading is None else "partial"
+    ends = _filtered(pool, answered, pos, errors)
+    _unplaced(starts, pos, errors)
+    rows: list[dict[str, Any]] = []
+    pairs: list[tuple[str, str]] = []
+    for start in starts:
+        row: dict[str, Any] = {"start": start, "end": None}
+        rows.append(row)
+        if start not in live.pads:
+            continue
+        hits = live.reached(start, pool)
+        if not hits:
+            row["end"] = "open"
+        elif len(hits) > 1:
+            errors.append(
+                f"{start} is routed to more than one pad under ends: " + ", ".join(hits)
+            )
+            row["joined"] = hits
+        else:
+            end = hits[0]
+            row["end"] = end
+            if answered.get(start) and end not in answered[start]:
+                errors.append(
+                    f"{start} is routed to {end}, which the saved reading does "
+                    "not list for it: rerun -f pin_ends with the pool unrouted"
+                )
+            if start in pos and end in pos:
+                row["mm"] = _r(_dist(pos[start], pos[end]))
+                pairs.append((start, end))
+            nets = m.rd.nets
+            if nets.find(live.pads[end]) is not nets.find(live.pads[start]):
+                stale.append(end)
+    taken = Counter(e for _, e in pairs)
+    for end, count in sorted(taken.items()):
+        if count > 1:
+            starts_on = [s for s, e in pairs if e == end]
+            errors.append(f"{', '.join(starts_on)} all end at {end}")
+    realized = _measured(pairs, pos) if starts and len(pairs) == len(starts) else None
+    least = _least(starts, ends, pos) if read == "complete" else None
+    if read == "complete" and least is None and all(s in pos for s in starts):
+        errors.append("the saved reading has no one-to-one selection")
+    entry: dict[str, Any] = {
+        "read": read,
+        "ends": pool.ends,
+        "candidates": {s: len(c) for s, c in ends.items()},
+        "starts": rows,
+        "realized_mm": realized["total_mm"] if realized else None,
+        "least_mm": least["total_mm"] if least else None,
+        "excess_mm": (
+            _r(realized["total_mm"] - least["total_mm"]) if realized and least else None
+        ),
+        "crossings": {
+            "realized": realized["crossings"] if realized else None,
+            "least": least["crossings"] if least else None,
+        },
+        "least": least["selection"] if least else None,
+    }
+    unplaced = {e for found in answered.values() for e in found if e not in pos}
+    if unplaced:
+        entry["unplaced_ends"] = sorted(unplaced)[:LIST_LIMIT]
+    entry["accept"] = accept or None
+    entry["errors"] = errors
+    if errors:
+        entry["met"] = False
+    elif read == "unavailable":
+        entry["met"] = None
+    else:
+        entry["met"] = bool(
+            read == "complete"
+            and realized
+            and least
+            and (realized["total_mm"] <= least["total_mm"] or accept)
+        )
+    return entry
+
+
+def _pin_selection(m: _Model, config: dict[str, Any]) -> dict[str, Any]:
+    """Each ``pin_selection`` group's realized selection against the
+    least-total one over the ends saved in pin-ends.json."""
+    groups = config.get("pin_selection")
+    none: dict[str, Any] = {"groups": {}, "stale_labels": [], "unavailable": []}
+    if not groups:
+        return none | {"errors": [], "met": None}
+    if not isinstance(groups, dict):
+        shape = '{"<pool>": {"starts": [pad keys], "ends": [keys]}}'
+        return none | {"errors": [f"pin_selection: write {shape}"], "met": False}
+    saved, errors = _saved_ends()
+    pos = _positions(m)
+    live = _routed(m)
+    stale: list[str] = []
+    out = {
+        str(name): _pin_group(
+            m, str(name), spec, saved.get(str(name)), pos, live, stale
+        )
+        for name, spec in cast(dict[Any, Any], groups).items()
+    }
+    verdicts = [g["met"] for g in out.values()]
+    met = False if errors or False in verdicts else (None if None in verdicts else True)
+    return {
+        "groups": out,
+        "stale_labels": sorted(set(stale)),
+        "unavailable": [n for n, g in out.items() if g["read"] == "unavailable"],
+        "errors": errors,
+        "met": met,
     }
 
 
@@ -2135,10 +3253,15 @@ def run(rd: Any, config: dict[str, Any]) -> dict[str, Any]:
     vias = _via_plan(m, chains, float(config["via_reach_mm"]), scope)
     connectivity = _connectivity(m, scope)
     sanity = _sanity(m, chains, dict(config.get("overhang") or {}), scope)
+    pins = _pin_selection(m, config)
+    exits = _pad_exits(m, config, scope)
     cannot = [
         (
-            "decoupling vias joined to their pad through a pour or a control "
-            "point, not a single trace"
+            "decoupling vias of a capacitor modelled as its own component "
+            "(no `capacitance`) or with other than two pads, and vias "
+            "joined to their pad through a control point; through a pour, "
+            "only one via of a pad that needs a plane via and has none in "
+            "it or one trace away"
         ),
         (
             "via plan: connections that end at a plane via, a branch, a control "
@@ -2155,6 +3278,7 @@ def run(rd: Any, config: dict[str, Any]) -> dict[str, Any]:
             "outline other than courtyards and vias"
         ),
         "via barrel height in loop areas",
+        ("pad exits: a lead pad whose routes have no realized copper (not counted)"),
         (
             "IR drop and inductance: temperature rise, frequency (both are "
             "quasi-static), contact resistance, mutual inductance between "
@@ -2182,6 +3306,18 @@ def run(rd: Any, config: dict[str, Any]) -> dict[str, Any]:
         cannot.append("IR drop: no power_paths named")
     if not config.get("loops"):
         cannot.append("hot loops: none named in loops")
+    if not config.get("pin_selection"):
+        cannot.append("pin selection: no pools named in pin_selection")
+    if pins["groups"]:
+        cannot.append(
+            "pin selection: the walk does not cross pours, so a start joined "
+            "to its end only through a pour reads open"
+        )
+    if pins["unavailable"]:
+        cannot.append(
+            "pin selection: this jitx has no rd.layout.route_ends, so these "
+            "pools have no reading: " + ", ".join(pins["unavailable"])
+        )
     written = _write(
         "checks.json",
         {
@@ -2193,6 +3329,9 @@ def run(rd: Any, config: dict[str, Any]) -> dict[str, Any]:
             "vias": vias,
             "connectivity": connectivity,
             "sanity": sanity,
+            "pin_selection": pins,
+            "pad_exits": exits,
+            "stale_labels": pins["stale_labels"],
         },
     )
     return {
@@ -2249,6 +3388,7 @@ def run(rd: Any, config: dict[str, Any]) -> dict[str, Any]:
                         "from",
                         "to",
                         "met",
+                        "require_pour",
                         "trace_hops",
                         "trace_length",
                         "ir",
@@ -2263,6 +3403,7 @@ def run(rd: Any, config: dict[str, Any]) -> dict[str, Any]:
                 }
                 for p in power["paths"]
             ],
+            "branches": power["branches"][:LIST_LIMIT],
             "errors": power["errors"],
         },
         "loops": [
@@ -2279,7 +3420,8 @@ def run(rd: Any, config: dict[str, Any]) -> dict[str, Any]:
             "not_met": [
                 {
                     "cap": d["cap"],
-                    "via_gap": d["via_gap"],
+                    "missing": [p["pad"] for p in d["pads"] if p.get("missing")],
+                    "via_gap": d.get("via_gap"),
                     "pad_pitch": d["pad_pitch"],
                     "placements": [
                         v["placement"] for p in d["pads"] for v in p["vias"]
@@ -2335,11 +3477,222 @@ def run(rd: Any, config: dict[str, Any]) -> dict[str, Any]:
             "met": sanity["met"],
             **{
                 k: sanity[k][:LIST_LIMIT]
-                for k in ("off_board", "courtyard_overlaps", "vias_outside_board")
+                for k in (
+                    "off_board",
+                    "courtyard_overlaps",
+                    "pad_overlaps",
+                    "vias_outside_board",
+                )
+            },
+        },
+        "pad_exits": {k: exits[k] for k in ("met", "lead_pads", "exits", "end", "side")}
+        | {
+            "toward_neighbour": exits["toward_neighbour"][:LIST_LIMIT],
+            "side_only_count": len(exits["side_only"]),
+            "accepted": [a["pad"] for a in exits["accepted"]][:LIST_LIMIT],
+            "errors": exits["errors"],
+        },
+        "stale_labels": pins["stale_labels"][:LIST_LIMIT],
+        "pin_selection": {
+            "met": pins["met"],
+            "errors": pins["errors"],
+            "groups": {
+                name: {
+                    k: g[k]
+                    for k in (
+                        "met",
+                        "read",
+                        "ends",
+                        "candidates",
+                        "realized_mm",
+                        "least_mm",
+                        "excess_mm",
+                        "crossings",
+                        "accept",
+                        "errors",
+                    )
+                }
+                | {
+                    "open": [r["start"] for r in g["starts"] if r["end"] == "open"][
+                        :LIST_LIMIT
+                    ]
+                }
+                for name, g in pins["groups"].items()
             },
         },
         "cannot_measure": cannot,
         "lists_truncated_at": LIST_LIMIT,
+    }
+
+
+LEG_JOIN_MM = 1e-3
+"""Two shape end points of one leg closer than this are one joined point.
+The router joins a leg's shapes end to end; this only absorbs rounding."""
+
+
+@dataclass
+class _NoVerdict:
+    """Why a leg or an insertion gives no verdict on its sides."""
+
+    state: str
+    reason: str
+
+
+def _pair_side_verdict(p_ends: tuple[XY, XY], n_ends: tuple[XY, XY]) -> dict[str, Any]:
+    """The sides of a pair insertion from its two legs, each given as
+    (far end, end at the insertion) in the insertion's own frame, whose +x
+    points from the uncoupled ends toward the coupled side.
+
+    With ``s`` the distance between the two insertion ends, the copper
+    decides the sides only when each far end lies behind both insertion
+    ends along the axis by at least ``s``, and neither far end is closer
+    than ``s`` to the other leg's straight connection (the segment from that
+    leg's far end to its insertion end). Otherwise ``undetermined``: a leg
+    that comes from beside or in front of the insertion turns back to reach
+    it, and a far end near the other leg's path can pass that leg's end on
+    either side. Inside that domain the legs cross over, ``swapped``, when
+    the two straight connections intersect, since one leg then has to go
+    round the other's end; ``sides_right`` when they do not. Insertion ends
+    that coincide (within ``LEG_JOIN_MM``) have no sides: ``undetermined``.
+    """
+    (pf, pi), (nf, ni) = p_ends, n_ends
+    s = _dist(pi, ni)
+    if s <= LEG_JOIN_MM:
+        return {"state": "undetermined", "reason": "the two insertion ends coincide"}
+    behind = min(pi[0], ni[0]) - s
+    if pf[0] > behind or nf[0] > behind:
+        return {
+            "state": "undetermined",
+            "reason": "a far end is not behind both insertion ends by at least "
+            f"their spacing ({_r(s)} mm)",
+        }
+    p_path, n_path = LineString([pf, pi]), LineString([nf, ni])
+    if ShapelyPoint(pf).distance(n_path) < s or ShapelyPoint(nf).distance(p_path) < s:
+        return {
+            "state": "undetermined",
+            "reason": "a far end is closer than the insertion ends' spacing "
+            f"({_r(s)} mm) to the other leg's straight connection",
+        }
+    return {"state": "swapped" if p_path.intersects(n_path) else "sides_right"}
+
+
+def _leg_ends(trace: Any, route: Any, end: str) -> tuple[XY, XY] | _NoVerdict:
+    """The two free ends (board mm) of a routed leg: the shape end points,
+    over every shape of every trace, that end exactly one shape, joined
+    within ``LEG_JOIN_MM``. ``end`` (``p`` or ``n``) names the leg in a
+    reason."""
+    if route.status is None:
+        return _NoVerdict(
+            "undetermined", f"the {end} leg's route status is not reported yet"
+        )
+    if not route.status.routed:
+        return _NoVerdict("legs_missing", f"the {end} leg is not routed")
+    if trace.transform is None:
+        return _NoVerdict("undetermined", f"the {end} leg's route has no transform")
+    tips: list[XY] = []
+    for rt in route.traces or []:
+        for shape in rt.shapes:
+            placed = trace.transform * shape
+            geom = placed.geometry
+            if not isinstance(geom, ArcPolyline | Polyline):
+                return _NoVerdict(
+                    "undetermined",
+                    f"the {end} leg has a shape that is not centreline copper "
+                    f"(a {type(geom).__name__})",
+                )
+            points = [
+                (float(q[0]), float(q[1]))
+                for q in (
+                    placed.transform * v
+                    for v in discretize(geom.elements, tolerance=1e-3)
+                )
+            ]
+            if len(points) >= 2:
+                tips += [points[0], points[-1]]
+    free = [t for t in tips if sum(_dist(t, u) <= LEG_JOIN_MM for u in tips) == 1]
+    if len(free) != 2:
+        return _NoVerdict(
+            "undetermined", f"the {end} leg has {len(free)} free ends; need 2"
+        )
+    return free[0], free[1]
+
+
+def _pair_row(
+    key: str, trace: Any, cp: Any, routes: list[Any], known: dict[int, str]
+) -> dict[str, Any]:
+    """One insertion's row of ``pair_sides``. The legs' ends are read in the
+    insertion's own frame through the inverse of its whole placement, so a
+    mirrored placement (a circuit on the bottom side) is read as placed."""
+    row: dict[str, Any] = {"insertion": key}
+    if trace.transform is None or cp.transform is None:
+        return row | {
+            "state": "undetermined",
+            "reason": "the insertion has no transform",
+        }
+    place = trace.transform * cp.transform
+    to_frame = place.inverse()
+    origin = (float(place.translation[0]), float(place.translation[1]))
+    rotation = float(place.rotation)
+    row |= {"position": [_r(origin[0]), _r(origin[1])], "rotation": _r(rotation)}
+    problems: list[_NoVerdict] = []
+    legs: dict[str, tuple[XY, XY]] = {}
+    for end in ("p", "n"):
+        obj = getattr(cp.uncoupled, end)
+        on_end = [
+            (rt, r) for rt, r in routes if obj is r.source or obj is r.destination
+        ]
+        if not on_end:
+            problems.append(_NoVerdict("legs_missing", f"no route on the {end} end"))
+            continue
+        if len(on_end) > 1:
+            problems.append(
+                _NoVerdict(
+                    "undetermined", f"the {end} end has {len(on_end)} routes; need 1"
+                )
+            )
+            continue
+        rt, r = on_end[0]
+        far_obj = r.destination if obj is r.source else r.source
+        row[end] = {"far_endpoint": known.get(id(far_obj))}
+        ends = _leg_ends(rt, r, end)
+        if isinstance(ends, _NoVerdict):
+            problems.append(ends)
+            continue
+        a, b = ((float(v[0]), float(v[1])) for v in (to_frame * q for q in ends))
+        far, near = (b, a) if math.hypot(*a) <= math.hypot(*b) else (a, b)
+        legs[end] = (far, near)
+        row[end] |= {
+            "far": [_r(far[0]), _r(far[1])],
+            "at_insertion": [_r(near[0]), _r(near[1])],
+        }
+    if problems:
+        missing = any(x.state == "legs_missing" for x in problems)
+        return row | {
+            "state": "legs_missing" if missing else "undetermined",
+            "reason": "; ".join(x.reason for x in problems),
+        }
+    return row | _pair_side_verdict(legs["p"], legs["n"])
+
+
+def pair_sides(rd: Any) -> dict[str, Any]:
+    """For each pair insertion, whether its two legs land on the sides they
+    come from (``sides_right``) or cross over (``swapped``), read from the
+    routed copper by the rule in ``_pair_side_verdict``. ``legs_missing``
+    when a leg has no route or is not routed; ``undetermined``, with a
+    reason, when the copper cannot decide. Each row gives the insertion's
+    tree key, board position and rotation, and per leg its far and
+    insertion ends in the insertion's frame and the tree key of the leg's
+    far endpoint. Run it with ``-f pair_sides``."""
+    keys = _Keys(rd)
+    known = keys.known(rd)
+    routes = list(rd.query(Route))
+    out = [
+        _pair_row(keys(trace), trace, cp, routes, known)
+        for trace, cp in rd.query(PairInsertion)
+    ]
+    return {
+        "insertions": out,
+        "swapped": [i["insertion"] for i in out if i["state"] == "swapped"],
     }
 
 
