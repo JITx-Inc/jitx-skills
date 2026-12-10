@@ -122,6 +122,10 @@ plan to a file the routing scripts read.
 - Spots: clear of other pads by the rules' clearance, of large courtyards and of
   neighbouring escapes and pair insertions, reachable without crossing
   another net. The nudger moves a via only a little; compute the spot.
+  `force=True` is for a spot a script checked clear of other pads,
+  courtyards and neighbouring escapes, with the measurement in your report
+  to the user; the centre of the via's own pad, where the definition
+  allows via-in-pad, needs no check against that pad.
   `force=True` on a pad whose via definition has no via-in-pad gives a
   blocked route.
 
@@ -303,3 +307,82 @@ shapes and still decides overlaps.
   `neck_down_mm`.
 - A route can keep a stale detour after its parts move: delete, sync,
   reroute. A via moves with the pad it was routed from.
+
+## Pad exits
+
+- A route leaves a lead pad (a surface pad no wider than 1.0 mm and at least
+  1.5 times as long, on a part with more than two pads) through an end of
+  its long axis. One that crosses a long side runs into the gap to the next
+  pad at less than the pad gap, and `rd.issues()` does not report trace
+  clearance.
+- Check: `layout_checks.py` `pad_exits` is `met`. `toward_neighbour` lists
+  each exit across a long side with a pad of the same part on another net
+  within twice the pad's width on that side; `side_only` lists side exits
+  with no such pad (the last pad of a row leaving away from it, or a
+  neighbour on the pad's own net), which do not fail. For an
+  exit that is meant, name the pad with its reason,
+  `"pad_exits": {"accept": {"<pad key>": "<reason>"}}`, and report it.
+
+Fix, in order:
+
+1. Entry points on the land pattern. `jitx.landpattern.Pad.entry` is a
+   sequence of points in the pad's frame, inside or on the boundary of the
+   pad shape. A route attaches to the point closest to where it approaches
+   the pad; with none, the router picks. Give each lead pad one point at
+   each end of its long axis, half the pad's width in from the end, so a
+   trace no wider than the pad ends with its cap inside the copper. The
+   1.0 and 1.5 below are the check's defaults; when the checks config sets
+   `lead_pad_max_width_mm` or `lead_pad_min_aspect`, use its values:
+
+   ```python
+   from jitx.feature import Cutout
+   from jitx.inspect import extract
+   from jitx.landpattern import Pad, PadShape
+
+
+   def set_end_entries(pad: Pad) -> None:
+       """One entry point at each end of a surface lead pad's long axis."""
+       if any(True for _ in extract(pad, Cutout)):
+           return  # through-hole: routes arrive on every layer
+       shape = pad.shape.shape if isinstance(pad.shape, PadShape) else pad.shape
+       x0, y0, x1, y1 = shape.to_shapely().g.bounds
+       width, length = min(x1 - x0, y1 - y0), max(x1 - x0, y1 - y0)
+       if width <= 0 or width > 1.0 or length < 1.5 * width:
+           return
+       cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+       reach = (length - width) / 2
+       if x1 - x0 > y1 - y0:
+           pad.entry = ((cx - reach, cy), (cx + reach, cy))
+       else:
+           pad.entry = ((cx, cy - reach), (cx, cy + reach))
+   ```
+
+   This is design source, not a layout request. Set `entry` in the pad
+   class of the land pattern, or, after a generated land pattern is built,
+   on each surface pad of a part with more than two pads:
+   `for _, pad in jitx.inspect.visit(landpattern, Pad): set_end_entries(pad)`.
+   A rebuild makes new pads and drops entries set before it. Then rebuild
+   the design and restart the session. Existing routes then end at an
+   entry point with no new request.
+2. Entry sets where a route ends, not which way it leaves. A route that
+   approaches from beside the pad attaches to the nearer entry point and
+   can still cross the long side there. Requesting it again with `turns`
+   through a point past the pad's end does not hold it to that point: the
+   route can come back on the path it had. Delete that route alone (the
+   `route` its `pad_exits` entry names) and `sync`: a pad can carry more
+   than one route, and `connectivity` stays met when a second route
+   between pads joined another way is lost. The report's `changed` lists
+   such a loss under `routes` `removed`. Then give the pad a route point
+   on its long axis past the end, `route_point(pad, (x, y), layer)`, and
+   route on from the point, so one connection becomes two routes; or move
+   the part the route goes to and route the connection again, so it
+   arrives along the axis.
+3. Moving trace ends moves what the checks measure from them: loop areas
+   measured from trace ends can change with no part, via or pour moved.
+   Rerun the checks after the rebuild and compare before blaming a
+   placement.
+
+Entry points change the design's source. Building a layout, set them and
+report where. Editing one (`SKILL.md`, Edit), set them only when the request
+covers pad exits or the user agrees; otherwise re-lay the routes (step 2),
+report the exits that remain, and say what entry points would fix.

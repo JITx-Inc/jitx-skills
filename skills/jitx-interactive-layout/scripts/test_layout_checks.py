@@ -79,9 +79,13 @@ class Board:
     def label(self, net: int) -> str:
         return self.labels[net]
 
-    def pad(self, key: str, x: float, net: int) -> int:
-        """A pad of the component its key names: all but the last part."""
-        shape = box(x - 0.25, -0.25, x + 0.25, 0.25)
+    def pad(
+        self, key: str, x: float, net: int, shape: BaseGeometry | None = None
+    ) -> int:
+        """A pad of the component its key names (all but the last part): a
+        0.5 square at (x, 0) unless ``shape`` is given."""
+        if shape is None:
+            shape = box(x - 0.25, -0.25, x + 0.25, 0.25)
         owner = key.rsplit(".", 1)[0]
         self.nodes.append(
             lc._Node(key, "pad", (x, 0.0), {net}, frozenset({TOP}), shape, owner=owner)
@@ -101,6 +105,12 @@ class Board:
         """A VDD trace on TOP from node `a` to node `b`, 3.0 long."""
         route = f"route{len(self.edges)}"
         self.edges.append(lc._Edge(a, b, VDD, TOP, route, 3.0, width, []))
+
+    def track(self, points: list[tuple[float, float]], width: float = 0.2) -> None:
+        """A VDD trace on TOP through ``points``, for the checks that read
+        its copper and not the nodes at its ends."""
+        route = f"route{len(self.edges)}"
+        self.edges.append(lc._Edge(-1, -1, VDD, TOP, route, 0.0, width, points))
 
     def fill(
         self,
@@ -423,6 +433,198 @@ class PowerBranches(unittest.TestCase):
         self.assertEqual(out["branches"], [])
         self.assertEqual(len(out["errors"]), 1)
         self.assertIn("power_branches: write", out["errors"][0])
+
+
+# u1's pads in a row, the one at 11.27 the pad the traces leave.
+ROW = [10.0, 11.27, 12.54]
+# From u1.out's centre across its +x long side (x = 11.57), then up through
+# the gap to the next pad (whose edge is at x = 12.24).
+BETWEEN = [(11.27, 0.0), (11.9, 0.0), (11.9, 3.0)]
+
+
+def lead_box(x: float) -> BaseGeometry:
+    """A lead pad's copper: 0.6 wide in x, 1.5 long in y, centred at (x, 0)."""
+    return box(x - 0.3, -0.75, x + 0.3, 0.75)
+
+
+def lead_row(board: Board, xs: list[float], out: float) -> None:
+    """u1's pads at each x: ``u1.out`` (VDD) at ``out``, ``u1.p<n>`` (GND)
+    at the others."""
+    for n, x in enumerate(xs):
+        key, net = ("u1.out", VDD) if x == out else (f"u1.p{n}", GND)
+        board.pad(key, x, net, lead_box(x))
+
+
+def pad_exits(
+    board: Board, accept: Any = None, scope: list[str] | None = None
+) -> dict[str, Any]:
+    config: dict[str, Any] = dict(lc.DEFAULTS)
+    if accept is not None:
+        config["pad_exits"] = {"accept": accept}
+    return lc._pad_exits(cast(lc._Model, board), config, scope or [])
+
+
+def counts(out: dict[str, Any]) -> tuple[int, int, int, int]:
+    return out["lead_pads"], out["exits"], out["end"], out["side"]
+
+
+class PadExits(unittest.TestCase):
+    def test_a_trace_past_the_end_of_the_long_axis_is_an_end_exit(self) -> None:
+        # Its centreline leaves through the end at y = -0.75. At 0.8 wide on
+        # the 0.6 wide pad its copper also covers the ring beside both long
+        # sides, which the ring's largest piece once read as a side exit.
+        for width in (0.2, 0.8):
+            board = Board()
+            lead_row(board, ROW, 11.27)
+            board.track([(11.27, 0.0), (11.27, -3.0)], width=width)
+            out = pad_exits(board)
+            self.assertEqual(counts(out), (1, 1, 1, 0), width)
+            self.assertEqual(out["toward_neighbour"], [], width)
+            self.assertEqual(out["side_only"], [], width)
+            self.assertIs(out["met"], True, width)
+
+    def test_a_trace_across_the_long_side_toward_the_next_pad_fails(self) -> None:
+        # The gap to u1.p2 is 0.67, inside twice the pad's width (1.2).
+        # BETWEEN's centreline crosses the +x long side (x = 11.57) at y = 0.
+        # EDGE starts on the pad's end edge (y = -0.75), which an entry point
+        # may be, and crosses x = 11.57 at y = -0.75 + 0.45 * 0.30 / 0.63 =
+        # -0.536, 0.21 short of the end: a side exit, drawn either way.
+        # NEAR_EDGE starts a nanometre off that edge, below anything a board
+        # resolves, so it reads as EDGE does.
+        edge = [(11.27, -0.75), (11.9, -0.3), (11.9, 3.0)]
+        near_edge = [(11.27, -0.75 - 1e-9), (11.9, -0.3), (11.9, 3.0)]
+        for track, width in (
+            (BETWEEN, 0.2),
+            (edge, 0.2),
+            (edge[::-1], 0.2),
+            (near_edge, 0.2),
+            (near_edge[::-1], 0.2),
+        ):
+            board = Board()
+            lead_row(board, ROW, 11.27)
+            board.track(track, width=width)
+            out = pad_exits(board)
+            row = (track[0], width)
+            self.assertEqual(counts(out), (1, 1, 0, 1), row)
+            self.assertEqual(
+                [(e["pad"], e["net"], e["toward"]) for e in out["toward_neighbour"]],
+                [("u1.out", "VDD", "u1.p2")],
+                row,
+            )
+            self.assertIs(out["met"], False, row)
+
+    def test_a_stub_that_stops_at_the_pad_outline_is_not_an_exit(self) -> None:
+        # The centreline runs from the pad's centre to its +x long side
+        # (x = 11.57) and stops there, so it never leaves the pad. A nanometre
+        # either side of the outline is the same copper; the end a nanometre
+        # outside once read as a side exit toward u1.p2.
+        for dx in (0.0, -1e-9, 1e-9):
+            board = Board()
+            lead_row(board, ROW, 11.27)
+            board.track([(11.27, 0.0), (11.57 + dx, 0.0)], width=0.2)
+            out = pad_exits(board)
+            self.assertEqual(out["exits"], 0, dx)
+            self.assertEqual(out["toward_neighbour"], [], dx)
+            self.assertIs(out["met"], True, dx)
+
+    def test_the_same_trace_with_no_pad_beside_it_is_side_only(self) -> None:
+        # u1.out is now the last pad of the row, and the trace leaves away
+        # from the row.
+        board = Board()
+        lead_row(board, [8.73, 10.0, 11.27], 11.27)
+        board.track(BETWEEN)
+        out = pad_exits(board)
+        self.assertEqual(counts(out), (1, 1, 0, 1))
+        self.assertEqual(out["toward_neighbour"], [])
+        self.assertEqual([e["pad"] for e in out["side_only"]], ["u1.out"])
+        self.assertIs(out["met"], True)
+
+    def test_a_pad_of_a_two_pad_part_is_never_a_lead_pad(self) -> None:
+        # Each pad is 0.6 by 1.0, narrow and long enough to be one, and the
+        # pads are 1.0 apart: on a part with more pads the trace would run
+        # toward r1.p2.
+        board = Board()
+        board.pad("r1.p1", 20.0, VDD, box(19.7, -0.5, 20.3, 0.5))
+        board.pad("r1.p2", 21.6, GND, box(21.3, -0.5, 21.9, 0.5))
+        board.track([(20.0, 0.0), (20.8, 0.0), (20.8, 3.0)])
+        out = pad_exits(board)
+        self.assertEqual(counts(out), (0, 0, 0, 0))
+        self.assertIs(out["met"], True)
+
+    def test_an_accepted_pad_passes_only_with_a_reason(self) -> None:
+        board = Board()
+        lead_row(board, ROW, 11.27)
+        board.track(BETWEEN)
+        why = "the pair breaks out between the pads"
+        out = pad_exits(board, {"u1.out": why})
+        self.assertIs(out["met"], True)
+        self.assertEqual(out["toward_neighbour"], [])
+        (accepted,) = out["accepted"]
+        self.assertEqual((accepted["pad"], accepted["why"]), ("u1.out", why))
+        self.assertEqual([e["toward"] for e in accepted["excused"]], ["u1.p2"])
+        for reason, error in (
+            (" ", "u1.out has no reason"),
+            (3, "the reason for u1.out is not a string"),
+        ):
+            out = pad_exits(board, {"u1.out": reason})
+            self.assertIs(out["met"], False, reason)
+            self.assertEqual(out["accepted"], [], reason)
+            self.assertEqual(len(out["toward_neighbour"]), 1, reason)
+            self.assertTrue(any(error in e for e in out["errors"]), reason)
+
+    def test_a_name_that_is_no_lead_pad_is_an_error(self) -> None:
+        # Every exit here is through an end, so only the name fails.
+        board = Board()
+        lead_row(board, ROW, 11.27)
+        board.track([(11.27, 0.0), (11.27, -3.0)])
+        out = pad_exits(board, {"c1.p1": "a capacitor pad"})
+        self.assertIs(out["met"], False)
+        self.assertTrue(any("c1.p1 is not a lead pad" in e for e in out["errors"]))
+
+    def test_a_side_exit_toward_a_pad_on_its_own_net_is_side_only(self) -> None:
+        # Three pads of u1, all VDD; one trace from u1.b's centre to
+        # u1.c's leaves u1.b across its +x side and u1.c across its -x side,
+        # each toward the other.
+        board = Board()
+        for key, x in zip(("u1.a", "u1.b", "u1.c"), ROW):
+            board.pad(key, x, VDD, lead_box(x))
+        board.track([(11.27, 0.0), (12.54, 0.0)])
+        out = pad_exits(board)
+        self.assertEqual(counts(out), (2, 2, 0, 2))
+        self.assertEqual(out["toward_neighbour"], [])
+        self.assertEqual(sorted(e["pad"] for e in out["side_only"]), ["u1.b", "u1.c"])
+        self.assertIs(out["met"], True)
+
+    def test_route_copper_that_came_back_as_a_polygon_is_read(self) -> None:
+        # A 0.2 wide polygon from u1.out's centre: across its +x long side
+        # (x = 11.57) to x = 11.9, short of u1.p2 (from 12.24); or down past
+        # its end (y = -0.75). A pour fill of the same shape is no route.
+        side = box(11.27, -0.1, 11.9, 0.1)
+        end = box(11.17, -3.0, 11.37, 0.0)
+        for geom, route, expected in (
+            (side, "route9", (1, 1, 0, 1)),
+            (end, "route9", (1, 1, 1, 0)),
+            (side, "", (0, 0, 0, 0)),
+        ):
+            board = Board()
+            lead_row(board, ROW, 11.27)
+            board.pieces.append(lc._Piece(VDD, TOP, "p", geom, [], route=route))
+            out = pad_exits(board)
+            self.assertEqual(counts(out), expected, (geom.bounds, route))
+            if expected[3]:
+                self.assertEqual(
+                    [(e["toward"], e["route"]) for e in out["toward_neighbour"]],
+                    [("u1.p2", "route9")],
+                )
+
+    def test_a_pad_outside_the_scope_is_not_measured(self) -> None:
+        board = Board()
+        lead_row(board, ROW, 11.27)
+        board.track(BETWEEN)
+        out = pad_exits(board, scope=["c1"])
+        self.assertEqual(counts(out), (0, 0, 0, 0))
+        self.assertIs(out["met"], True)
+        self.assertEqual(len(pad_exits(board, scope=["u1"])["toward_neighbour"]), 1)
 
 
 class LiveModel:
@@ -1089,6 +1291,39 @@ class PinSelection(InScratch):
         self.assertTrue(
             any("pin selection" in c and "bus" in c for c in summary["cannot_measure"])
         )
+
+
+class PadExitsInRun(InScratch):
+    def test_checks_json_carries_the_failing_exit_and_the_accept(self) -> None:
+        # The layout of PadExits: u1's lead pads at ROW, and BETWEEN from
+        # u1.out to a via, read by `run` from its config.
+        live = Live()
+        live.board.labels = {VDD: "VDD", GND: "GND"}
+        for n, x in enumerate(ROW):
+            key, net = ("u1.out", VDD) if x == 11.27 else (f"u1.p{n}", GND)
+            live.pad(key, x, 0.0, shape=lead_box(x))
+            live.board.nodes[-1].owner = "u1"
+            live.board.nodes[-1].nets = {net}
+        live.via("v1", 11.9, 3.0)
+        live.board.nodes[-1].nets = {VDD}
+        live.board.edges.append(lc._Edge(1, 3, VDD, TOP, "r0", 3.63, 0.2, BETWEEN))
+
+        def checked(config: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+            with patch.object(lc, "_Model", lambda rd: live.board):
+                summary = lc.run(live.rd, config)
+            full = json.loads((Path.cwd() / lc.OUT_DIR / "checks.json").read_text())
+            return summary["pad_exits"], full["pad_exits"]
+
+        summary, full = checked({})
+        self.assertIs(full["met"], False)
+        self.assertIs(summary["met"], False)
+        self.assertEqual([e["pad"] for e in full["toward_neighbour"]], ["u1.out"])
+        self.assertEqual([e["toward"] for e in summary["toward_neighbour"]], ["u1.p2"])
+        accept = {"pad_exits": {"accept": {"u1.out": "the pair breaks out here"}}}
+        summary, full = checked(accept)
+        self.assertIs(full["met"], True)
+        self.assertEqual(full["toward_neighbour"], [])
+        self.assertEqual(summary["accepted"], ["u1.out"])
 
 
 def _to_board(
