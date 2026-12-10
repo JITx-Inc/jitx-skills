@@ -104,7 +104,7 @@ jitx runtime status | grep -q reachable || jitx runtime start --background
 | Runtime | `jitx runtime start --background`, `status`, `stop`, `introspect`, `cleanup` (leaked runtimes; reports unless `--kill`) |
 | Viewers | `jitx ui open --board` / `--schematic` `[--design <module.path.DesignClass>]` |
 | Export | `jitx design export <plugin> <module.path.DesignClass>` |
-| Script the open layout | `jitx design session <design> > .jitx/<design>.log 2>&1 & echo $! > .jitx/<design>.pid` on one command line, then `jitx design exec <design> script.py` (runs `main(design)`; paths start `root.`). Until the session is up, exec fails with `message could not be delivered`: retry every 5 s for a few minutes, longer for a large design. Then, or on a traceback, report what `.jitx/<design>.log` says. End with `jitx design session --stop <design>`; read its result, and restart, as `jitx-interactive-layout` (Session) says |
+| Script the open layout | `jitx design session <design> > .jitx/<design>.log 2>&1 & echo $! > .jitx/<design>.pid` on one command line, then `jitx design session --ready <design>` (`ready: True` once scripts can run), then `jitx design exec <design> script.py` (runs `main(design)`; paths start `root.`). On a traceback, report what `.jitx/<design>.log` says. End with `jitx design session --stop <design>`. `ready: False`, a `jitx` that rejects `--ready`, time limits, `--stop`'s result and restarting: `jitx-interactive-layout` (Session) |
 | Dependencies | `jitx project dependencies check` |
 | Support | `jitx support bundle` builds a diagnostics bundle and uploads it only with `--submit`; `jitx support request` sends the report text to JITX. Ask first. A failure no skill explains: `jitx-bug-report` |
 

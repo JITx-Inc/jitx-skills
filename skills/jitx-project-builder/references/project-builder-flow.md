@@ -43,7 +43,7 @@ python -c "import importlib.resources as r, shutil; shutil.copy(r.files('jitxexa
 
 `ModuleNotFoundError`: install `jitxexamples` (base `jitx` skill, Step 1) and copy again. `FileNotFoundError`: the installed `jitxexamples` predates the CSV; ask the user for a list.
 
-To list the MPNs a build resolved, start `jitx design session <design>` in the background, then:
+To list the MPNs a build resolved, start a session for `<design>` and wait until it is ready (base `jitx` skill, CLI, Script the open layout), then:
 
 ```bash
 jitx design exec <design> -c '

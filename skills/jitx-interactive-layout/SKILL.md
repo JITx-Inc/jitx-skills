@@ -63,6 +63,7 @@ mkdir -p .jitx
 jitx design build my_pkg.main.MyDesign        # once, if exec reports the board outdated
 # One command line: the session in the background, its pid kept for a restart.
 jitx design session my_pkg.main.MyDesign > .jitx/my_pkg.main.MyDesign.log 2>&1 & echo $! > .jitx/my_pkg.main.MyDesign.pid
+jitx design session --ready my_pkg.main.MyDesign              # returns once scripts can run
 jitx design exec my_pkg.main.MyDesign scripts/place.py        # runs main(rd)
 jitx design exec my_pkg.main.MyDesign scripts/place.py -f fix # runs fix(rd)
 jitx design session --stop my_pkg.main.MyDesign
@@ -73,11 +74,17 @@ jitx design session --stop my_pkg.main.MyDesign
   so they can follow the layout: `jitx ui open --board --design <design> &`
   (base `jitx` skill, Visualizers), unless you or the caller that
   delegated the layout already opened one. Leave it open when you finish.
-- `exec` fails with `message could not be delivered` until the session is
-  up. A small design comes up in seconds; a large one, such as a board
-  with a thousand-ball BGA, can take over two minutes. Retry every 5 s for
-  a few minutes, longer as the design grows, then read
-  `.jitx/<design>.log`.
+- Wait for each new session with `--ready` before its first `exec`: sent
+  too early, an `exec` fails with `message could not be delivered`.
+  `--ready` returns `ready: True` once scripts can run: seconds for a
+  small design, over two minutes for a large one such as a board with a
+  thousand-ball BGA. Give it a time limit that covers the load; a restart
+  only starts the load again. `ready: False` (exit 1): no session
+  answered within `--timeout` (default 30 s). Read `.jitx/<design>.log`:
+  an error there ended the session; with none, and the process still
+  running (`kill -0 <pid>`), run `--ready` again. If `jitx` rejects
+  `--ready` (`No such option`), retry a small `exec` every 5 s instead,
+  for a few minutes, longer as the design grows.
 - Place the circuit before its parts. A component inside a circuit with
   no placement of its own (`.at(floating=True)`) has no frame for its
   position, and its placement is lost when the session restarts. Give
@@ -104,6 +111,10 @@ jitx design session --stop my_pkg.main.MyDesign
   - A script returns, and ends what it started: no thread, task or
     subprocess left running, and no loop or wait without a limit
     (`sync(timeout=...)`, a counted retry).
+  - Let no `StopIteration` leave `main`: write `next(it, None)`, not
+    `next(it)`. From a sync `main` the `exec` never returns and the
+    session answers nothing after it, `--stop` included: end it by its
+    pid (below).
   - One `exec` at a time, and one session per design: never start a
     second while one is alive. `exec` has no time limit of its own: run
     each under one sized to the step (a script on a large design can
