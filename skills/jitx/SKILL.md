@@ -31,7 +31,7 @@ Commands are bash. In Windows PowerShell: use `python` for `python3`, activate w
 
 ### Step 1: CLI and packages
 
-In an existing project, activate its venv, read `jitx --version`, and ask before moving it to another line. On a yes, first change the `jitx` bound an earlier bundle wrote in its `pyproject.toml` (`jitx>=4.6,<4.7`) to `jitx>=4.8,<4.9`: Step 2's install cannot resolve against the old one.
+In an existing project, activate its venv, read `jitx --version`, and ask before moving it to another line. On a yes, first change the `jitx` bound an earlier bundle wrote in its `pyproject.toml` (`jitx>=4.6,<4.7`) to `jitx>=4.8,<4.9` and take `jitxexamples` out of its `dependencies`: Step 2's install resolves against neither.
 
 ```bash
 [ -d .venv ] || python3 -m venv .venv
@@ -43,7 +43,7 @@ pip install "eseries>=1.2.1,<2"   # jitxexamples imports it; the lines above don
 jitx --version
 ```
 
-`jitx` brings the framework and CLI but no `jitxlib`: `jitxlib-standard` gives `jitxlib.landpatterns`, `.symbols`, `.protocols`, `.bundles`, `.via_structures` and `.physics`; `jitxlib-parts` the `Resistor`/`Capacitor`/`Inductor` queries; `jitxlib-jlcpcb`, only once the user chooses JLCPCB (`jitx-jlcpcb`), its substrates and parts. `jitxexamples` holds the worked patterns, example components and example parts CSV the other skills point at; `--no-deps` keeps its own pins off the project's packages. pip may then report that `jitxexamples` requires `jitx` and `jitxlib-standard` below 4.7 and a `jitxlib-jlcpcb` that is not installed: expected, so install or downgrade nothing for it. It is a project dependency only when the design imports it (`jitx-layout-constraints`).
+`jitx` brings the framework and CLI but no `jitxlib`: `jitxlib-standard` gives `jitxlib.landpatterns`, `.symbols`, `.protocols`, `.bundles`, `.via_structures` and `.physics`; `jitxlib-parts` the `Resistor`/`Capacitor`/`Inductor` queries; `jitxlib-jlcpcb`, only once the user chooses JLCPCB (`jitx-jlcpcb`), its substrates and parts. `jitxexamples` holds the worked patterns, example components and example parts CSV the other skills point at; `--no-deps` keeps its own pins off the project's packages. pip may then report that `jitxexamples` requires `jitx` and `jitxlib-standard` below 4.7 and a `jitxlib-jlcpcb` that is not installed: expected, so install or downgrade nothing for it. Never list it in the project's `dependencies`: those requirements fail Step 2's install.
 
 If the assertion fails, recreate `.venv` with Python 3.12 or newer.
 
