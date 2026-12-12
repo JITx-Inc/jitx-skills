@@ -19,7 +19,8 @@ Bundle 2.1.0 targets JITX 4.8. This table is the only place the skills name supp
 | `jitxlib-parts` | 2.1.0 | `"jitxlib-parts>=2,<3"` (Step 1) |
 | `jitxlib-jlcpcb`, JLCPCB boards only | 4.1.0 | `"jitxlib-jlcpcb>=4,<5"` (`jitx-jlcpcb`, once the user chooses JLCPCB) |
 | `jitxexamples` | 2.2.0 | `--no-deps "jitxexamples>=2.2,<2.3"` (Step 1) |
-| `jitxlib-mechanical`, mechanical CAD only | 0.2.0 | `pip install --extra-index-url https://pypi.jitx.com/jitx/main/+simple "jitxlib-mechanical==0.2.0"` |
+| `jitxlib-mechanical`, mechanical CAD only | 0.3.0 | `pip install "jitxlib-mechanical==0.3.0"` (`jitx-mechanical`) |
+| `jitxlib-step`, board STEP export only | 0.2.0 | `pip install "jitxlib-step==0.2.0"` (`jitx-mechanical`) |
 
 - Every name the skills tell you to import resolves on these package releases, and every docs.jitx.com URL they give returned a page when checked for this bundle.
 - Observed results in the skills (measured values, messages, what a build realized or rejected) come from pre-release builds or earlier releases and were not re-run on these releases, so your install can behave differently.
@@ -120,7 +121,7 @@ jitx runtime status | grep -q reachable || jitx runtime start --background
 - **Rebuild prompts.** Some rebuilds ask before deleting stale instances. Without a terminal the build prints `input is disabled without a terminal`, reads no piped answer, and leaves the answer to the JITX UI. The answer is the user's: relay the output; they confirm in the JITX UI while a build waits, or run `jitx build <design>` in a terminal.
 - **Stalled build.** Run long builds with `PYTHONUNBUFFERED=1`. If a build shows no output and little CPU for a minute, check `jitx runtime status` in every other open JITX project, `pgrep -fl interactive-client` for accumulated clients, and what `jitx runtime cleanup` reports. Ask before stopping anything.
 - **`status: ok` is not routed copper.** Realization is silent: verify geometry from Python (Introspection, `jitx-code-layout`).
-- **Exports.** Exported files are fab and CAD handoffs, not verification. Other packages (such as `jitxlib-ansys`) add plugins.
+- **Exports.** Exported files are fab and CAD handoffs, not verification. Other packages add exporters: `jitxlib-mechanical` adds `dxf` and `jitxlib-step` adds `step` (`jitx-mechanical`).
 
 ### Build safety: don't parallelize same-design work
 
