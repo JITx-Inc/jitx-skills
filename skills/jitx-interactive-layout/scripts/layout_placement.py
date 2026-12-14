@@ -609,6 +609,11 @@ def _other(side: str) -> str:
     return "bottom" if side == "top" else "top"
 
 
+NO_CUTOUTS = (
+    "the state does not give the board's cutouts (run layout_report.py again): "
+)
+
+
 def _pad_notes(board: Board, keys: Sequence[str] = ()) -> list[str]:
     """What the keep-outs leave out: pads that are not known, of placed
     parts and of the parts ``keys`` names, through-hole pads the state does
@@ -632,10 +637,7 @@ def _pad_notes(board: Board, keys: Sequence[str] = ()) -> list[str]:
             "again): every pad is checked on its own part's side only"
         )
     if not board.cutouts_known:
-        notes.append(
-            "the state does not give the board's cutouts (run layout_report.py "
-            "again): a spot inside a board cutout is not ruled out"
-        )
+        notes.append(NO_CUTOUTS + "a spot inside a board cutout is not ruled out")
     return notes
 
 
@@ -1313,6 +1315,10 @@ def sides(
         result["notes"].append("unplaced: give --at X Y to compare rotations there")
         return result
     assert at is not None or part.pose is not None
+    if not board.cutouts_known:
+        result["notes"].append(
+            NO_CUTOUTS + "the room beside each side is measured through any cutout"
+        )
     origin = (at[0], at[1]) if at is not None else (shown.x, shown.y)
     board_side = shown.side
     if toward is not None:

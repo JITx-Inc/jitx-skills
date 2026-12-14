@@ -332,6 +332,11 @@ SUMMARY_DRIVER = textwrap.dedent(
         landpattern = FlatLP()
 
 
+    class Slotted(Circuit):
+        def __init__(self) -> None:
+            self.slot = Cutout(rectangle(2.0, 1.0).at(1.0, 0.0))
+
+
     class Top(Circuit):
         def __init__(self) -> None:
             self.a = Long().at(0.0, 0.0)
@@ -343,6 +348,7 @@ SUMMARY_DRIVER = textwrap.dedent(
             self.w = C().at(0.0, 10.0)
             self.x = C().at(1.0, 10.0)
             self.slot = Cutout(rectangle(2.0, 1.0).at(15.0, 15.0))
+            self.sub = Slotted().at(-10.0, 15.0, rotate=90)
             self.via = SampleSubstrate.THVia().at(5.0, 15.0)
 
 
@@ -396,11 +402,14 @@ class SummaryOverlaps(unittest.TestCase):
     w at (0, 10) and x at (1, 10) have courtyards over x -1 to 1 and 0 to 2,
     y 9.7 to 10.7: 1.0 mm2 of courtyard overlap, listed there only.
 
-    The 50 by 50 board has two cutouts: a 1.0 by 3.0 slot the board holds at
-    (-15, -15), over x -15.5 to -14.5 and y -16.5 to -13.5, and a 2.0 by 1.0
+    The 50 by 50 board has three cutouts: a 1.0 by 3.0 slot the board holds
+    at (-15, -15), over x -15.5 to -14.5 and y -16.5 to -13.5; a 2.0 by 1.0
     slot the top circuit holds at (15, 15), over x 14 to 16 and y 14.5 to
-    15.5. t's pad hole and the drill of a through via at (5, 15) are not
-    board cutouts."""
+    15.5; and a slot a sub-circuit holds over its own x 0 to 2 and y -0.5 to
+    0.5. That sub-circuit is at (-10, 15) turned 90 degrees anticlockwise,
+    which takes (x, y) to (-y, x): x -0.5 to 0.5 and y 0 to 2 about its
+    origin, so x -10.5 to -9.5 and y 15 to 17 on the board. t's pad hole and
+    the drill of a through via at (5, 15) are not board cutouts."""
 
     summary: dict[str, Any]
     state: dict[str, Any]
@@ -448,7 +457,12 @@ class SummaryOverlaps(unittest.TestCase):
             for ring in self.state["board_holes"]
         )
         self.assertEqual(
-            rings, [[-15.5, -16.5, -14.5, -13.5], [14.0, 14.5, 16.0, 15.5]]
+            [[round(v, 6) for v in ring] for ring in rings],
+            [
+                [-15.5, -16.5, -14.5, -13.5],
+                [-10.5, 15.0, -9.5, 17.0],
+                [14.0, 14.5, 16.0, 15.5],
+            ],
         )
 
 

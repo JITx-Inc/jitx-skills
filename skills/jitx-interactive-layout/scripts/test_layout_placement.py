@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -76,25 +77,16 @@ def write_state(
     return path
 
 
-def board(components: list[dict[str, Any]], pads: list[dict[str, Any]]) -> lp.Board:
-    with tempfile.TemporaryDirectory() as folder:
-        return lp.load(write_state(folder, components, pads, []))
-
-
-def from_state(
-    items: tuple[tuple[dict[str, Any], list[dict[str, Any]]], ...],
-    holes: list[Ring] | None,
+def board(
+    components: list[dict[str, Any]],
+    pads: list[dict[str, Any]],
+    holes: Sequence[Ring] | None = (),
 ) -> lp.Board:
-    """``assemble``'s board from a state with ``holes`` as ``write_state``
-    takes them, None included."""
+    """The board ``lp.load`` reads from a state with ``holes`` as
+    ``write_state`` takes them, None included."""
     with tempfile.TemporaryDirectory() as folder:
-        path = write_state(
-            folder,
-            [c for c, _ in items],
-            [p for _, pads in items for p in pads],
-            holes,
-        )
-        return lp.load(path)
+        cutouts = None if holes is None else list(holes)
+        return lp.load(write_state(folder, components, pads, cutouts))
 
 
 def ic(east: list[tuple[float, str]]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -122,8 +114,11 @@ def cap(
     ]
 
 
-def assemble(*items: tuple[dict[str, Any], list[dict[str, Any]]]) -> lp.Board:
-    return board([c for c, _ in items], [p for _, pads in items for p in pads])
+def assemble(
+    *items: tuple[dict[str, Any], list[dict[str, Any]]],
+    holes: Sequence[Ring] | None = (),
+) -> lp.Board:
+    return board([c for c, _ in items], [p for _, pads in items for p in pads], holes)
 
 
 def court_of(spot: dict[str, Any]) -> tuple[float, float, float, float]:
@@ -883,26 +878,41 @@ class Keepouts(unittest.TestCase):
         items = (ic([(0.0, "VDD")]), cap("c1", 8.0, 8.0, "VDD", "GND"))
         slot = (2.0, -1.0, 3.0, 1.0)
         kw: dict[str, Any] = {"step": 0.25, "radius": 3.0, "top": 10**6, "spread": 0.0}
-        solid = lp.search(from_state(items, []), "c1", "u1:p.1", **kw)["spots"]
+        solid = lp.search(assemble(*items), "c1", "u1:p.1", **kw)["spots"]
         self.assertEqual(solid[0]["gap_mm"], 0.25)
         self.assertGreater(overlap_area(court_of(solid[0]), slot), 1e-9)
-        cut = from_state(items, [ring(2.5, 0.0, 1.0, 2.0)])
+        cut = assemble(*items, holes=[ring(2.5, 0.0, 1.0, 2.0)])
         spots = lp.search(cut, "c1", "u1:p.1", **kw)["spots"]
         self.assertTrue(spots)
         self.assertGreater(spots[0]["gap_mm"], 0.25)
         for spot in spots:
             self.assertLess(overlap_area(court_of(spot), slot), 1e-9, spot)
 
+    def test_room_beside_a_part_stops_at_a_board_cutout(self) -> None:
+        # The IC's courtyard ends at x = 2 and the 20 x 20 board at x = 10:
+        # 8 of room to the east. A slot over x 4.5 to 5.5 and y -1 to 1 is in
+        # front of that side, 2.5 from it.
+        solid = assemble(ic([(0.0, "VDD")]))
+        cut = assemble(ic([(0.0, "VDD")]), holes=[ring(5.0, 0.0, 1.0, 2.0)])
+        for b, depth in ((solid, 8.0), (cut, 2.5)):
+            rows = [r for r in lp.sides(b, "u1")["rotations"] if r["current"]]
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["room"]["east (+x)"]["depth_mm"], depth)
+
     def test_a_state_without_board_cutouts_says_so(self) -> None:
         items = (ic([(0.0, "VDD")]), cap("c1", 8.0, 8.0, "VDD", "GND"))
         for holes, said in (([], False), (None, True)):
-            found = lp.search(from_state(items, holes), "c1", "u1:p.1", radius=1.0)
-            with self.subTest(holes=holes):
-                self.assertEqual(
-                    any("board cutout" in n for n in found["notes"]),
-                    said,
-                    found["notes"],
-                )
+            b = assemble(*items, holes=holes)
+            for reader, found in (
+                ("search", lp.search(b, "c1", "u1:p.1", radius=1.0)),
+                ("sides", lp.sides(b, "u1")),
+            ):
+                with self.subTest(holes=holes, reader=reader):
+                    self.assertEqual(
+                        any("board's cutouts" in n for n in found["notes"]),
+                        said,
+                        found["notes"],
+                    )
 
 
 class ExitCodes(unittest.TestCase):

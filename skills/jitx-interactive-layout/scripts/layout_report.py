@@ -268,12 +268,13 @@ def _holes(geom: BaseGeometry) -> list[list[list[float]]]:
 
 def board_geometry(rd: Any) -> BaseGeometry:
     """The board the checks measure against: ``rd.root.board.shape`` less
-    every ``Cutout`` outside a component, on a circuit or on the board. A
+    each ``Cutout`` a circuit or the board holds, in board coordinates. A
     cutout inside a component (a pad's hole, a mounting hole in its land
     pattern) moves with its part and is not a board cutout. The tree is
-    walked with ``visit``, not ``rd.query``, which also turns every via into
-    the ``Cutout`` of its drill. Shared with ``layout_checks.py``'s
-    ``sanity``."""
+    walked with ``visit``, which opens no via and no route, and not with
+    ``rd.query``, which also gives each through via's drill as a ``Cutout``.
+    So a cutout a routing structure draws along its route is not taken out
+    either. Shared with ``layout_checks.py``'s ``sanity``."""
     board = rd.root.board.shape.to_shapely().g
     cutouts = [
         (trace.transform * cutout.shape).to_shapely().g
