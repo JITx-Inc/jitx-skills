@@ -297,13 +297,15 @@ one is right.
 Run ``-f pin_ends`` before any signal of the pool is routed: it asks
 ``rd.layout.route_ends`` for every start and writes ``pin-ends.json``, per
 group ``complete`` (every start answered at least one end), ``design`` (the
-design's name) and the keys of each start's possible ends as the runtime
-gave them, unfiltered, so changing ``ends`` needs no new reading; positions
-are not saved. A reading counts only for the design it was read from. A
-complete reading replaces the saved one; one that is not complete (a
-routed start answers nothing) leaves a saved complete reading of the same
-starts and design in place, and is saved only when there is none. Groups
-no longer in the config are dropped. It returns, per group, the starts that
+design's name), ``providers`` (a digest of its ``provide`` options, each
+option the keys of the ports it maps to) and the keys of each start's
+possible ends as the runtime gave them, unfiltered, so changing ``ends``
+needs no new reading; positions are not saved. A reading counts only for
+the design and ``provide`` options it was read from. A complete reading
+replaces the saved one; one that is not complete (a routed start answers
+nothing) leaves a saved complete reading of the same starts, design and
+options in place, and is saved only when there is none. Groups no longer
+in the config are dropped. It returns, per group, the starts that
 answered nothing and, when complete, the least-total selection over the
 candidates, its total and its crossings. A start that names no pad, or that
 ``route_ends`` refuses, is an error of its group and leaves the reading
@@ -311,8 +313,9 @@ not complete. It fails when the config names no group, a group has no
 ``ends``, or the installed jitx has no ``route_ends``.
 The check reads the saved file. Per group: ``read`` (``complete``,
 ``partial``, ``none``, ``stale`` when the saved reading does not count for
-the design, or ``unavailable`` when there is no saved complete reading and
-the installed jitx has no ``route_ends``); ``ends`` and, per
+the design or its ``provide`` options, or ``unavailable`` when there is no
+saved complete reading and the installed jitx has no ``route_ends``);
+``ends`` and, per
 start, how many candidates it has; per start its realized end, the pad under
 ``ends`` that routed routes reach from it, walked by endpoint identity through
 vias, control points and pads ``ends`` does not admit and stopping at each pad
@@ -407,6 +410,7 @@ reason on the entry, not guessed.
 
 from __future__ import annotations
 
+import hashlib
 import heapq
 import itertools
 import json
@@ -430,6 +434,7 @@ from jitx.feature import Courtyard, Cutout
 from jitx.inspect import decompose, extract
 from jitx.landpattern import Pad, PadShape
 from jitx.layerindex import Side
+from jitx.net import Provide
 from jitx.proxy import typeof
 from jitx.run.layout import RequestRejected
 from jitx.shapes.primitive import Arc, ArcPolyline, Polyline, discretize
@@ -2906,22 +2911,45 @@ def _saved_reading(entry: Any) -> tuple[bool, dict[str, list[str]]] | None:
     return group.get("complete") is True, out
 
 
-def _origin(rd: Any) -> dict[str, str]:
-    """What a reading is read under and counts for: the design's name."""
-    return {"design": str(rd.name)}
+def _providers(rd: Any, key: _Keys) -> str:
+    """The SHA-256 digest of the design's ``provide`` options: one line per
+    ``Provide``, its key and its options, each option the keys of its
+    target ports, every list sorted. Keys, not object ids or declaration
+    order, so two builds of one source give one digest."""
+    known = key.known(rd)
+    lines: list[str] = []
+    for trace, p in rd.query(Provide):
+        options = sorted(
+            json.dumps(
+                sorted(
+                    known.get(id(port), f"unkeyed {typeof(port).__name__}")
+                    for _, port in option
+                )
+            )
+            for option in p.options
+        )
+        lines.append(json.dumps([key(trace), options]))
+    return hashlib.sha256("\n".join(sorted(lines)).encode()).hexdigest()
+
+
+def _origin(rd: Any, key: _Keys) -> dict[str, str]:
+    """What a reading is read under and counts for: the design's name and
+    the digest of its ``provide`` options."""
+    return {"design": str(rd.name), "providers": _providers(rd, key)}
 
 
 def _stale(entry: Any, origin: dict[str, str]) -> str | None:
     """Why a saved group's reading does not count under ``origin``, or None
-    when it does: a reading counts only for the design it was read from."""
+    when it does: a reading counts only for the design and ``provide``
+    options it was read from."""
     group = cast(dict[str, Any], entry) if isinstance(entry, dict) else {}
     design = group.get("design")
+    rerun = "rerun -f pin_ends with the pool unrouted"
     if design != origin["design"]:
         source = "names no design" if design is None else f"is for design {design}"
-        return (
-            f"the saved reading {source}, not {origin['design']}: rerun "
-            "-f pin_ends with the pool unrouted"
-        )
+        return f"the saved reading {source}, not {origin['design']}: {rerun}"
+    if group.get("providers") != origin["providers"]:
+        return f"the design's provide options changed since the saved reading: {rerun}"
     return None
 
 
@@ -2966,7 +2994,7 @@ def pin_ends(rd: Any) -> dict[str, Any]:
     known = m.key.known(rd)
     pads = {m.key(trace): pad for trace, pad in rd.query(Pad)}
     saved, _ = _saved_ends()
-    origin = _origin(rd)
+    origin = _origin(rd, m.key)
     pos = _positions(m)
     keep: dict[str, Any] = {}
     out: dict[str, Any] = {}
@@ -3250,7 +3278,7 @@ def _pin_selection(m: _Model, config: dict[str, Any]) -> dict[str, Any]:
         shape = '{"<pool>": {"starts": [pad keys], "ends": [keys]}}'
         return none | {"errors": [f"pin_selection: write {shape}"], "met": False}
     saved, errors = _saved_ends()
-    origin = _origin(m.rd)
+    origin = _origin(m.rd, m.key)
     pos = _positions(m)
     live = _routed(m)
     stale: list[str] = []

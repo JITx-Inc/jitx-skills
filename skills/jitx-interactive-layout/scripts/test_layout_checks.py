@@ -751,6 +751,19 @@ class Live:
         """Each start's possible ends, as the objects queried for them."""
         self.answers = {s: [self.obj[e] for e in keys] for s, keys in ends.items()}
 
+    def provide(self, key: str, *options: list[str]) -> None:
+        """A ``provide`` with one option per list, mapping a bundle port to
+        each port key in it; a port is added when no object has its key."""
+        from jitx.net import Port
+
+        def port(k: str) -> Any:
+            return self.obj[k] if k in self.obj else self._add(Port, k)
+
+        opts = [[(SimpleNamespace(), port(k)) for k in keys] for keys in options]
+        self.found.setdefault(lc.Provide, []).append(
+            (SimpleNamespace(path=key.split(".")), SimpleNamespace(options=opts))
+        )
+
     def _config(self, groups: dict[str, Any]) -> dict[str, Any]:
         config = {"pin_selection": groups}
         path = Path.cwd() / lc.OUT_DIR / lc.CONFIG
@@ -846,9 +859,9 @@ class PinEnds(InScratch):
         self.assertTrue(all(chosen[s] in allowed[s] for s in starts))
         # The answered objects come back as their keys, and no positions,
         # under the name of the design read ("main", the stand-in's).
-        self.assertEqual(
-            saved(), {"bus": {"complete": True, "design": "main", "ends": allowed}}
-        )
+        bus = saved()["bus"]
+        self.assertEqual(bus["ends"], allowed)
+        self.assertEqual((bus["complete"], bus["design"]), (True, "main"))
 
     def test_an_answer_that_matches_no_queried_object_is_no_candidate(self) -> None:
         live = two_by_two()
@@ -890,14 +903,21 @@ class PinEnds(InScratch):
     def test_a_later_reading_that_is_not_complete_keeps_a_matching_one(
         self,
     ) -> None:
-        # A complete reading is saved in design "main"; each row changes
-        # what the next reading runs under. Only a reading of the same
-        # design is kept: another's is replaced by the new one.
+        # A complete reading is saved in design "main", whose u1 provides
+        # u1.a or u1.b; each row changes what the next reading runs under.
+        # Only a reading of the same design and provide options is kept:
+        # another's is replaced by the new one.
         def other_design(live: Live) -> None:
             live.rd.name = "other"
 
-        for change, kept in ((None, True), (other_design, False)):
+        def more_options(live: Live) -> None:
+            live.found[lc.Provide].clear()
+            live.provide("u1.gpio", ["u1.a"], ["u1.b"], ["u1.c"])
+
+        rows = ((None, True), (other_design, False), (more_options, False))
+        for change, kept in rows:
             live = two_by_two()
+            live.provide("u1.gpio", ["u1.a"], ["u1.b"])
             live.read(BUS)
             first = saved()
             if change:
@@ -911,7 +931,7 @@ class PinEnds(InScratch):
                 self.assertEqual(saved(), first)
                 continue
             self.assertEqual(group["saved"], "saved as not complete")
-            self.assertEqual(saved()["bus"]["design"], "other")
+            self.assertEqual(saved()["bus"]["design"], live.rd.name)
             self.assertIs(saved()["bus"]["complete"], False)
             self.assertEqual(saved()["bus"]["ends"], {"s1": [], "s2": ["e2"]})
         # A group gone from the config is dropped from the file.
@@ -1014,11 +1034,15 @@ class PinSelection(InScratch):
         self.assertEqual(brief["candidates"], {"s1": 2, "s2": 2})
         self.assertIs(summary["pin_selection"]["met"], True)
 
-    def test_a_reading_counts_only_for_the_design_it_was_read_from(self) -> None:
-        # The least-total selection, read in design "main" and routed; each
-        # row changes one thing before the check. The reading as saved is
-        # complete and met (20 = 10 + 10); one from another design, or one
-        # that names none (a file saved without it), is stale and not met.
+    def test_a_reading_counts_only_for_its_design_and_provide_options(
+        self,
+    ) -> None:
+        # The least-total selection, read in design "main", whose u1
+        # provides u1.a or u1.b, and routed; each row changes one thing
+        # before the check. The reading as saved, or with the same options
+        # declared in another order, is complete and met (20 = 10 + 10);
+        # one from another design, one that names none (a file saved without
+        # it), or one read before u1 gained an option is stale and not met.
         def other_design(live: Live) -> None:
             live.rd.name = "other"
 
@@ -1028,30 +1052,97 @@ class PinSelection(InScratch):
             del data["groups"]["bus"]["design"]
             path.write_text(json.dumps(data))
 
+        def reordered(live: Live) -> None:
+            live.found[lc.Provide].clear()
+            live.provide("u1.gpio", ["u1.b"], ["u1.a"])
+
+        def more_options(live: Live) -> None:
+            live.found[lc.Provide].clear()
+            live.provide("u1.gpio", ["u1.a"], ["u1.b"], ["u1.c"])
+
         rows = (
             (None, "complete", True, None),
+            (reordered, "complete", True, None),
             (other_design, "stale", False, "is for design main, not other"),
             (no_design, "stale", False, "names no design"),
+            (more_options, "stale", False, "provide options changed"),
         )
         for change, read, met, error in rows:
             live = two_by_two()
+            live.provide("u1.gpio", ["u1.a"], ["u1.b"])
             live.read(BUS)
             live.route("s1", "e1")
             live.route("s2", "e2")
             if change:
                 change(live)
+            row = change.__name__ if change else "as saved"
             group = live.group(BUS)
-            self.assertEqual(group["read"], read, read)
-            self.assertIs(group["met"], met, read)
+            self.assertEqual(group["read"], read, row)
+            self.assertIs(group["met"], met, row)
             self.assertAlmostEqual(group["realized_mm"], 20.0, places=3)
             if error is None:
                 self.assertAlmostEqual(group["least_mm"], 20.0, places=3)
-                self.assertEqual(group["errors"], [])
+                self.assertEqual(group["errors"], [], row)
                 continue
-            self.assertIsNone(group["least_mm"])
+            self.assertIsNone(group["least_mm"], row)
             self.assertTrue(
-                any(error in e and "pin_ends" in e for e in group["errors"]), error
+                any(error in e and "pin_ends" in e for e in group["errors"]), row
             )
+
+    @staticmethod
+    def provide_digest(targets: list[str]) -> str:
+        """The digest of a design built offline whose u1 provides a GPIO on
+        each of ``targets``, its ports, in that order."""
+        from jitx._instantiation import instantiation
+        from jitx.circuit import Circuit
+        from jitx.common import GPIO
+        from jitx.component import Component
+        from jitx.landpattern import Landpattern, Pad
+        from jitx.net import Port, provide
+        from jitx.query import query
+        from jitx.sample import SampleDesign
+        from jitx.shapes.composites import rectangle
+        from jitx.transform import IDENTITY
+
+        class P(Pad):
+            shape = rectangle(0.6, 0.4)
+
+        class LP(Landpattern):
+            p1 = P().at(-1.0, 0.0)
+            p2 = P().at(0.0, 0.0)
+            p3 = P().at(1.0, 0.0)
+
+        class MCU(Component):
+            a = Port()
+            b = Port()
+            c = Port()
+            landpattern = LP()
+
+            @provide.one_of(GPIO)
+            def gpio(self, g: GPIO) -> list[dict[Port, Port]]:
+                return [{g.gpio: getattr(self, t)} for t in targets]
+
+        class Top(Circuit):
+            def __init__(self) -> None:
+                self.u1 = MCU()
+
+        class D(SampleDesign):
+            circuit = Top()
+
+        with instantiation.activate():
+            design = D()
+        rd = SimpleNamespace(query=lambda kind: query(design, kind, transform=IDENTITY))
+        return lc._providers(rd, lc._Keys(rd))
+
+    def test_the_provide_digest_follows_the_options_not_the_build(self) -> None:
+        # Built afresh each call, so no object is shared between builds. The
+        # rule: one source gives one digest, and only a change to the set of
+        # options changes it.
+        digest = self.provide_digest
+        self.assertEqual(digest(["a", "b"]), digest(["a", "b"]))
+        self.assertEqual(digest(["a", "b"]), digest(["b", "a"]))
+        self.assertNotEqual(digest(["a", "b"]), digest(["a", "b", "c"]))
+        self.assertNotEqual(digest(["a", "b"]), digest(["a", "c"]))
 
     def test_a_longer_selection_fails_until_accept_gives_a_reason(self) -> None:
         live = two_by_two()
