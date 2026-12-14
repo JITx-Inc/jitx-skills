@@ -73,11 +73,11 @@ within ``--radius`` of a pin (2 mm plus half the part's longer side), at
 the four rotations, on the part's own side, or the IC's when it is
 unplaced, or ``--side``. It lists the ``--top`` (10) legal spots nearest
 the pin, as the x, y and rotation ``rd.layout.place`` takes: keep-out
-inside the board and clear of every other part's keep-out, and pad copper
-at least ``--clear`` from every other part's pad copper on that side,
-whatever the nets (without ``--clear``, not touching; the output then says
-clearance was not checked beyond that). ``search`` and ``group`` take
-``--clear`` for this with or without ``--track``.
+inside the board and out of its cutouts, clear of every other part's
+keep-out, and pad copper at least ``--clear`` from every other part's pad
+copper on that side, whatever the nets (without ``--clear``, not touching;
+the output then says clearance was not checked beyond that). ``search``
+and ``group`` take ``--clear`` for this with or without ``--track``.
 ``gap`` is from the part's pad on the pin's net to the pin, ``faces`` is
 false when another pad of the part is nearer the pin, ``partner`` is the
 gap to ``--partner``'s pad on the net the two share. With ``--track`` and
@@ -110,9 +110,10 @@ closes no escape channel. A state written before the report marked
 through-hole pads checks every pad on its own part's side only, and a pad
 the state does not give on the board, or gives with no outline, is left out
 of its part's keep-out while its other pads stay in; the output says so in
-both cases. A part at a rotation that is not a multiple
-of 90 degrees has a box larger than the part, which the output says. An
-unplaced part's pads and courtyard come from the report in the part's own
+both cases. A state with no ``board_holes`` does not rule out a spot inside
+a board cutout, and the output says so. A part at a rotation that is not a
+multiple of 90 degrees has a box larger than the part, which the output
+says. An unplaced part's pads and courtyard come from the report in the part's own
 frame; a state with no ``courtyard_local`` for it is too old to search it.
 A bottom-side part is mirrored in x before it is rotated, as
 ``jitx.placement.Placement`` does.
@@ -213,6 +214,9 @@ class Board:
     holes_known: bool = True
     """Whether the state marks through-hole pads: one written before the
     report did does not."""
+    cutouts_known: bool = True
+    """Whether the state gives the board's cutouts (``board_holes``), which
+    ``outline`` then leaves out."""
 
 
 @dataclass(frozen=True)
@@ -420,12 +424,14 @@ def load(path: Path) -> Board:
             court_size=(float(size[0]), float(size[1])) if size else None,
             court_note=note,
         )
+    holes = state.get("board_holes")
     return Board(
         design=str(state.get("design")),
-        outline=Polygon(outline),
+        outline=Polygon(outline, holes or None),
         parts=parts,
         pad_owner=pad_owner,
         holes_known=all("through_hole" in pad for pad in state["pads"]),
+        cutouts_known=isinstance(holes, list),
     )
 
 
@@ -605,8 +611,8 @@ def _other(side: str) -> str:
 
 def _pad_notes(board: Board, keys: Sequence[str] = ()) -> list[str]:
     """What the keep-outs leave out: pads that are not known, of placed
-    parts and of the parts ``keys`` names, and through-hole pads the state
-    does not mark."""
+    parts and of the parts ``keys`` names, through-hole pads the state does
+    not mark, and board cutouts the state does not give."""
     notes: list[str] = []
     unknown = sorted(
         p.key
@@ -624,6 +630,11 @@ def _pad_notes(board: Board, keys: Sequence[str] = ()) -> list[str]:
         notes.append(
             "the state does not mark through-hole pads (run layout_report.py "
             "again): every pad is checked on its own part's side only"
+        )
+    if not board.cutouts_known:
+        notes.append(
+            "the state does not give the board's cutouts (run layout_report.py "
+            "again): a spot inside a board cutout is not ruled out"
         )
     return notes
 

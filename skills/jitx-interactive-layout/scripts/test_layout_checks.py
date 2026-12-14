@@ -244,6 +244,76 @@ def branch_of(out: dict[str, Any]) -> dict[str, list[str]]:
     return {row["ends"][1]: row["branch"] for row in rows}
 
 
+class SanityCutouts(unittest.TestCase):
+    """``sanity`` on jitx's 50 by 50 sample board, with and without a 2 by 1
+    slot the top circuit holds at (15, 15): x 14 to 16, y 14.5 to 15.5. Part
+    u has a 2 by 1 courtyard about its origin at (16, 15.25): x 15 to 17, y
+    14.75 to 15.75, over the slot by x 15 to 16 and y 14.75 to 15.5, 0.75
+    mm2. A via sits in the slot at (15, 15); a through via of the design at
+    (5, 5) has a drill, which is not a board cutout."""
+
+    def sanity(self, slotted: bool) -> dict[str, Any]:
+        from jitx._instantiation import instantiation
+        from jitx.circuit import Circuit
+        from jitx.component import Component
+        from jitx.feature import Courtyard, Cutout
+        from jitx.landpattern import Landpattern, Pad
+        from jitx.net import Port
+        from jitx.query import query
+        from jitx.sample import SampleDesign, SampleSubstrate
+        from jitx.shapes.composites import rectangle
+        from jitx.transform import IDENTITY
+
+        class P(Pad):
+            shape = rectangle(0.5, 0.5)
+
+        class LP(Landpattern):
+            p1 = P()
+            courtyard = Courtyard(rectangle(2.0, 1.0))
+
+        class U(Component):
+            a = Port()
+            landpattern = LP()
+
+        class Top(Circuit):
+            def __init__(self) -> None:
+                self.u = U().at(16.0, 15.25)
+                self.via = SampleSubstrate.THVia().at(5.0, 5.0)
+                if slotted:
+                    self.slot = Cutout(rectangle(2.0, 1.0).at(15.0, 15.0))
+
+        class D(SampleDesign):
+            circuit = Top()
+
+        with instantiation.activate():
+            design = D()
+            rd = SimpleNamespace(
+                root=design, query=lambda kind: query(design, kind, transform=IDENTITY)
+            )
+            m = SimpleNamespace(
+                rd=rd,
+                key=lambda trace: ".".join(str(step) for step in trace.path),
+                nodes=[
+                    lc._Node(key, "via", (x, y), set(), BOTH, Point(x, y).buffer(0.15))
+                    for key, x, y in (("drilled", 5.0, 5.0), ("in_slot", 15.0, 15.0))
+                ],
+            )
+            return lc._sanity(cast(lc._Model, m), [], {}, [])
+
+    def test_a_board_cutout_is_off_the_board(self) -> None:
+        out = self.sanity(slotted=True)
+        self.assertEqual(
+            out["off_board"], [{"component": "circuit.u", "outside_mm2": 0.75}]
+        )
+        self.assertEqual(
+            out["vias_outside_board"], [{"via": "in_slot", "pos": [15.0, 15.0]}]
+        )
+        self.assertIs(out["met"], False)
+        solid = self.sanity(slotted=False)
+        self.assertEqual(solid["off_board"], [])
+        self.assertEqual(solid["vias_outside_board"], [])
+
+
 class PowerBranches(unittest.TestCase):
     def setUp(self) -> None:
         self.board = Board()

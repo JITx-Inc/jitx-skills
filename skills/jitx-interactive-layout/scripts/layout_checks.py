@@ -349,9 +349,9 @@ no error has ``met`` null, and the summary lists it under ``cannot_measure``.
 names none or a group is unavailable, and true otherwise. It is not scoped.
 
 Sanity. ``off_board`` lists components whose courtyard is not inside the
-board outline, with the area outside; a component named in ``overhang``
-(component key to the reason the user or the design gives) is listed with
-its reason and does not fail. ``courtyard_overlaps`` lists placed
+board less its cutouts, with the area outside; a component named in
+``overhang`` (component key to the reason the user or the design gives) is
+listed with its reason and does not fail. ``courtyard_overlaps`` lists placed
 components on the same side whose courtyards overlap, with the area.
 ``pad_overlaps`` lists, in the same shape, the pairs whose courtyards do not
 overlap but whose keep-outs do: a part's keep-out is its courtyard and every
@@ -359,7 +359,7 @@ one of its pads, since a land pattern can put pads past its courtyard. A
 through-hole pad counts on both sides of the board, so the pair can be on
 opposite sides. Nets do not matter: two parts whose pads overlap collide on
 one net too.
-``vias_outside_board`` lists vias whose copper is not inside the outline.
+``vias_outside_board`` lists vias whose copper is not inside the board.
 ``met`` is true when nothing fails.
 
 Pad exits (``pad_exits``). A lead pad is a surface pad whose copper is
@@ -450,6 +450,7 @@ from layout_report import (  # noqa: E402, RUF100
     _owner,
     _pieces,
     _write,
+    board_geometry,
     keepout_overlaps,
 )
 
@@ -2449,7 +2450,7 @@ def _sanity(
     on one side, keep-outs (courtyard and pads) that overlap where the
     courtyards do not, and vias whose copper leaves the board. An off-board
     component named in ``overhang`` is listed with its reason and passes."""
-    board = m.rd.root.board.shape.to_shapely().g
+    board = board_geometry(m.rd)
     inside = board.buffer(1e-6)
     courts, side_of = _courtyards(m)
     placed = sorted(k for k in courts if not scope or _in_scope(k, scope))
