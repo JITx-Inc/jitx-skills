@@ -308,12 +308,15 @@ cited by a truncated name instead of a link:
 python scripts/check_doc_links.py .
 ```
 
-Run the unit tests. The project tests in `skills/jitx/scripts/test_prune_lock.py` build a
-scratch JITX project, so they need `JITX_PYTHON` set to a Python with jitx 4.8 and
-jitxlib-parts 2; without it they are skipped, and with one that cannot import jitx they fail:
+Run the unit tests with a Python that has pytest, jitx 4.8 and jitxlib-parts 2, and set
+`JITX_PYTHON` to that same Python. The project tests in
+`skills/jitx/scripts/test_prune_lock.py` build a scratch JITX project with it: without
+`JITX_PYTHON` they are skipped, and with one that cannot import jitx they fail. The layout
+tests in `skills/jitx-interactive-layout/scripts` import jitx and shapely in the Python that
+runs pytest and are skipped when it lacks them; `-rs` lists every skipped test:
 
 ```bash
-JITX_PYTHON=/path/to/venv/bin/python python3 -m pytest -q
+JITX_PYTHON=/path/to/venv/bin/python /path/to/venv/bin/python -m pytest -q -rs
 ```
 
 Run Codex manifest validation with the Codex plugin-creator validator:
