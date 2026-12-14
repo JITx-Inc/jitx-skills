@@ -5,7 +5,7 @@
 Higher beats lower; record a conflict and the choice under `Secondary references`, never pick silently.
 
 1. The current datasheet, checked against the manufacturer's page for a newer revision.
-2. Errata for that part and revision.
+2. Errata for that part and revision. An erratum supersedes the datasheet on the points it corrects.
 3. Vendor application notes.
 4. Vendor reference design or eval board (schematic, layout, BOM).
 5. A design the user names as field-proven.
