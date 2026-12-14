@@ -371,11 +371,11 @@ An exit is a route trace on the pad's layer and net whose copper touches
 the pad and reaches past it, more than a sliver, into the 0.2 mm around
 it; a piece of a route that came back as a polygon counts as a trace. It
 leaves past an end of the long axis (``end``) or across a long side
-(``side``). A trace is read by where its centreline leaves the pad: from
-an end on the pad (inside or on the outline), the first point off it; a
-point within 1e-6 mm of the outline counts as on it. A centreline with
-both ends off the pad that passes over a pad of its own net is counted
-once, at its first crossing in the order the trace was drawn. Where only
+(``side``). A trace is read by where its centreline crosses the pad's
+outline, each crossing its own exit, so a centreline that passes over
+the pad leaves it twice whichever way it was drawn; a point within 1e-6
+mm of the outline counts as on it, and crossings within 1e-6 mm of each
+other count once. Where only
 the trace's width touches the pad, the exit is read at the pad's nearest
 point, which is arbitrary for a trace running parallel to a long side. A
 centreline that stays on the pad is not an exit. A polygon piece has no
@@ -2553,39 +2553,33 @@ def _exit_accept(spec: Any, leads: set[str], errors: list[str]) -> dict[str, str
     return out
 
 
-def _leaves_at(line: LineString, pad: BaseGeometry) -> XY | None:
-    """Where a trace's centreline leaves a pad's copper. With one end on the
-    pad (inside or on the outline), the first point off the pad going from
-    that end. Otherwise the first crossing of the outline in the order the
-    trace was drawn, or, when only its width touches the pad, its nearest
-    point on the pad. None when the centreline never leaves the pad."""
+def _leaves_at(line: LineString, pad: BaseGeometry) -> list[XY]:
+    """Every point where a trace's centreline crosses a pad's outline, in
+    no order: a centreline that passes over the pad crosses it twice,
+    whichever way it was drawn. When only its width touches the pad, the
+    pad's nearest point to it. Empty when the centreline never leaves the
+    pad."""
     grown = pad.buffer(EXIT_SNAP, join_style="mitre")
     if grown.covers(line):
-        return None
-    start, end = ShapelyPoint(line.coords[0]), ShapelyPoint(line.coords[-1])
-    if grown.covers(start) != grown.covers(end):
-        # Not from the crossings: an end on the outline is itself a crossing.
-        outside = line.difference(grown)
-        ends = [
-            (float(x), float(y))
-            for g in getattr(outside, "geoms", [outside])
-            if isinstance(g, LineString) and g.length > 0
-            for x, y in (g.coords[0], g.coords[-1])
-        ]
-        if ends:
-            along = sorted(ends, key=lambda q: line.project(ShapelyPoint(q)))
-            return along[0] if grown.covers(start) else along[-1]
-    crossing = line.intersection(pad.boundary)
-    points = [
+        return []
+    # The pieces off the pad end on its outline or at a free end of the
+    # centreline; an end of the centreline on the outline is a crossing.
+    outside = line.difference(grown)
+    ends = [
         (float(x), float(y))
-        for g in getattr(crossing, "geoms", [crossing])
-        if not g.is_empty
-        for x, y in g.coords
+        for g in getattr(outside, "geoms", [outside])
+        if isinstance(g, LineString) and g.length > 0
+        for x, y in (g.coords[0], g.coords[-1])
+        if grown.distance(ShapelyPoint(x, y)) <= EXIT_SNAP
     ]
-    if not points:
+    if not ends:
         near = nearest_points(pad, line)[0]
-        return (float(near.x), float(near.y))
-    return min(points, key=lambda q: line.project(ShapelyPoint(q)))
+        return [(float(near.x), float(near.y))]
+    points: list[XY] = []
+    for q in ends:
+        if all(math.dist(q, p) > EXIT_SNAP for p in points):
+            points.append(q)
+    return points
 
 
 def _pad_exits(m: _Model, config: dict[str, Any], scope: list[str]) -> dict[str, Any]:
@@ -2634,46 +2628,50 @@ def _pad_exits(m: _Model, config: dict[str, Any], scope: list[str]) -> dict[str,
                 for p in _polys(geom.intersection(ring))
                 if p.area >= EXIT_AREA and p.distance(pad.shape) <= END_TOLERANCE
             ]
-            # A trace by where its centreline leaves the pad: one wider than
-            # the pad also covers the ring beside the long sides. A polygon
-            # piece has no centreline: its largest piece in the ring.
+            if not pieces:
+                continue
+            # A trace by where its centreline crosses the outline, each
+            # crossing an exit: one wider than the pad also covers the ring
+            # beside the long sides. A polygon piece has no centreline: its
+            # largest piece in the ring.
             if line is not None:
-                at = _leaves_at(line, pad.shape)
-            elif pieces:
+                points = _leaves_at(line, pad.shape)
+            else:
                 c = max(pieces, key=lambda p: p.area).centroid
-                at = (float(c.x), float(c.y))
-            else:
-                at = None
-            if not pieces or at is None:
-                continue
-            found = True
-            entry: dict[str, Any] = {
-                "pad": pad.key,
-                "net": m.label(net),
-                "route": route,
-            }
-            dx, dy = at[0] - cx, at[1] - cy
-            if abs(dx * ax + dy * ay) >= long / 2 - END_TOLERANCE:
-                ends += 1
-                continue
-            # Across the long axis, toward the side the trace leaves by.
-            sign = 1.0 if -dx * ay + dy * ax >= 0 else -1.0
-            nx, ny = -ay * sign * 2 * short, ax * sign * 2 * short
-            swept = unary_union([pad.shape, translate(pad.shape, nx, ny)]).convex_hull
-            # A pad on the same net is no clearance problem.
-            near = sorted(
-                (pad.shape.distance(m.nodes[j].shape), m.nodes[j].key)
-                for j in by_owner.get(pad.owner, [])
-                if j != i
-                and not m.nodes[j].nets & pad.nets
-                and m.nodes[j].shape.intersects(swept)
-            )
-            if not near:
-                side_only.append(entry)
-            elif pad.key in accept:
-                excused.setdefault(pad.key, []).append(entry | {"toward": near[0][1]})
-            else:
-                toward.append(entry | {"toward": near[0][1]})
+                points = [(float(c.x), float(c.y))]
+            found = found or bool(points)
+            for at in points:
+                entry: dict[str, Any] = {
+                    "pad": pad.key,
+                    "net": m.label(net),
+                    "route": route,
+                }
+                dx, dy = at[0] - cx, at[1] - cy
+                if abs(dx * ax + dy * ay) >= long / 2 - END_TOLERANCE:
+                    ends += 1
+                    continue
+                # Across the long axis, toward the side the trace leaves by.
+                sign = 1.0 if -dx * ay + dy * ax >= 0 else -1.0
+                nx, ny = -ay * sign * 2 * short, ax * sign * 2 * short
+                swept = unary_union(
+                    [pad.shape, translate(pad.shape, nx, ny)]
+                ).convex_hull
+                # A pad on the same net is no clearance problem.
+                near = sorted(
+                    (pad.shape.distance(m.nodes[j].shape), m.nodes[j].key)
+                    for j in by_owner.get(pad.owner, [])
+                    if j != i
+                    and not m.nodes[j].nets & pad.nets
+                    and m.nodes[j].shape.intersects(swept)
+                )
+                if not near:
+                    side_only.append(entry)
+                elif pad.key in accept:
+                    excused.setdefault(pad.key, []).append(
+                        entry | {"toward": near[0][1]}
+                    )
+                else:
+                    toward.append(entry | {"toward": near[0][1]})
         counted += found
     exits = ends + len(toward) + len(side_only) + sum(map(len, excused.values()))
     accepted = [
