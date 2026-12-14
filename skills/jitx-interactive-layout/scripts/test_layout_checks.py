@@ -662,6 +662,7 @@ class Live:
         layout = SimpleNamespace(route_ends=self.route_ends) if route_ends else None
         outline = SimpleNamespace(g=box(-50, -50, 50, 50))
         self.rd = SimpleNamespace(
+            name="main",
             query=lambda kind: list(self.found.get(kind, [])),
             nets=SimpleNamespace(find=lambda o: self.labels.get(id(o))),
             layout=layout or SimpleNamespace(),
@@ -843,8 +844,11 @@ class PinEnds(InScratch):
         chosen = {row["start"]: row["end"] for row in group["selection"]}
         self.assertEqual(len(set(chosen.values())), len(starts))
         self.assertTrue(all(chosen[s] in allowed[s] for s in starts))
-        # The answered objects come back as their keys, and no positions.
-        self.assertEqual(saved(), {"bus": {"complete": True, "ends": allowed}})
+        # The answered objects come back as their keys, and no positions,
+        # under the name of the design read ("main", the stand-in's).
+        self.assertEqual(
+            saved(), {"bus": {"complete": True, "design": "main", "ends": allowed}}
+        )
 
     def test_an_answer_that_matches_no_queried_object_is_no_candidate(self) -> None:
         live = two_by_two()
@@ -883,18 +887,33 @@ class PinEnds(InScratch):
         self.assertNotIn("total_mm", read["bus"])
         self.assertAlmostEqual(read["other"]["total_mm"], 10.0, places=3)
 
-    def test_a_later_reading_that_is_not_complete_keeps_the_complete_one(
+    def test_a_later_reading_that_is_not_complete_keeps_a_matching_one(
         self,
     ) -> None:
-        live = two_by_two()
-        live.read(BUS)
-        first = saved()
-        # s1 is routed now, so it answers nothing.
-        live.answer(s1=[], s2=["e2"])
-        group = live.read(BUS)["bus"]
-        self.assertIs(group["complete"], False)
-        self.assertEqual(group["answered_nothing"], ["s1"])
-        self.assertEqual(saved(), first)
+        # A complete reading is saved in design "main"; each row changes
+        # what the next reading runs under. Only a reading of the same
+        # design is kept: another's is replaced by the new one.
+        def other_design(live: Live) -> None:
+            live.rd.name = "other"
+
+        for change, kept in ((None, True), (other_design, False)):
+            live = two_by_two()
+            live.read(BUS)
+            first = saved()
+            if change:
+                change(live)
+            # s1 is routed now, so it answers nothing.
+            live.answer(s1=[], s2=["e2"])
+            group = live.read(BUS)["bus"]
+            self.assertIs(group["complete"], False)
+            self.assertEqual(group["answered_nothing"], ["s1"])
+            if kept:
+                self.assertEqual(saved(), first)
+                continue
+            self.assertEqual(group["saved"], "saved as not complete")
+            self.assertEqual(saved()["bus"]["design"], "other")
+            self.assertIs(saved()["bus"]["complete"], False)
+            self.assertEqual(saved()["bus"]["ends"], {"s1": [], "s2": ["e2"]})
         # A group gone from the config is dropped from the file.
         live.read({"other": {"starts": ["s2"], "ends": E12}})
         self.assertEqual(list(saved()), ["other"])
@@ -903,9 +922,9 @@ class PinEnds(InScratch):
         live = two_by_two()
         live.answer(s1=["e1"], s2=[])
         live.read(BUS)
-        self.assertEqual(
-            saved(), {"bus": {"complete": False, "ends": {"s1": ["e1"], "s2": []}}}
-        )
+        bus = saved()["bus"]
+        self.assertIs(bus["complete"], False)
+        self.assertEqual(bus["ends"], {"s1": ["e1"], "s2": []})
 
     def test_a_bad_accept_still_reads_the_pool(self) -> None:
         live = two_by_two()
@@ -994,6 +1013,45 @@ class PinSelection(InScratch):
         self.assertEqual(brief["ends"], E12)
         self.assertEqual(brief["candidates"], {"s1": 2, "s2": 2})
         self.assertIs(summary["pin_selection"]["met"], True)
+
+    def test_a_reading_counts_only_for_the_design_it_was_read_from(self) -> None:
+        # The least-total selection, read in design "main" and routed; each
+        # row changes one thing before the check. The reading as saved is
+        # complete and met (20 = 10 + 10); one from another design, or one
+        # that names none (a file saved without it), is stale and not met.
+        def other_design(live: Live) -> None:
+            live.rd.name = "other"
+
+        def no_design(live: Live) -> None:
+            path = Path.cwd() / lc.OUT_DIR / lc.PIN_ENDS
+            data = json.loads(path.read_text())
+            del data["groups"]["bus"]["design"]
+            path.write_text(json.dumps(data))
+
+        rows = (
+            (None, "complete", True, None),
+            (other_design, "stale", False, "is for design main, not other"),
+            (no_design, "stale", False, "names no design"),
+        )
+        for change, read, met, error in rows:
+            live = two_by_two()
+            live.read(BUS)
+            live.route("s1", "e1")
+            live.route("s2", "e2")
+            if change:
+                change(live)
+            group = live.group(BUS)
+            self.assertEqual(group["read"], read, read)
+            self.assertIs(group["met"], met, read)
+            self.assertAlmostEqual(group["realized_mm"], 20.0, places=3)
+            if error is None:
+                self.assertAlmostEqual(group["least_mm"], 20.0, places=3)
+                self.assertEqual(group["errors"], [])
+                continue
+            self.assertIsNone(group["least_mm"])
+            self.assertTrue(
+                any(error in e and "pin_ends" in e for e in group["errors"]), error
+            )
 
     def test_a_longer_selection_fails_until_accept_gives_a_reason(self) -> None:
         live = two_by_two()

@@ -68,7 +68,8 @@ rest.
    whose pins are the pool: `route_ends` also answers the net's other
    pads (a pull-up).
 2. Run `layout_checks.py -f pin_ends`. It saves each signal's possible
-   ends (`pin-ends.json`) and returns the least-total selection.
+   ends (`pin-ends.json`), which count only for the design they were read
+   from, and returns the least-total selection.
 3. Check it against what a straight line ignores (courtyards, via sites,
    the layer plan, crossings): each costs a via or a detour.
 4. Route each signal to its chosen pad, then read `pin_selection`. A
@@ -88,8 +89,8 @@ take, or their starts have no candidate.
 
 On a routed board, delete the whole pool's routes and `sync` before
 reading again: a signal lifted alone gets back only pads no other route
-holds. On an Edit, do that only when the user asked to reconsider the
-pins.
+holds. A `stale` read (a reading from another design) needs the same. On
+an Edit, do that only when the user asked to reconsider the pins.
 
 Without `route_ends`, derive the pool from the source and choose the same
 way; the check reports `pin_selection` as not measurable.
