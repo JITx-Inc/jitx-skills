@@ -298,14 +298,15 @@ Run ``-f pin_ends`` before any signal of the pool is routed: it asks
 ``rd.layout.route_ends`` for every start and writes ``pin-ends.json``, per
 group ``complete`` (every start answered at least one end), ``design`` (the
 design's name), ``providers`` (a digest of its ``provide`` options, each
-option the keys of the ports it maps to) and the keys of each start's
-possible ends as the runtime gave them, unfiltered, so changing ``ends``
-needs no new reading; positions are not saved. A reading counts only for
-the design and ``provide`` options it was read from. A complete reading
-replaces the saved one; one that is not complete (a routed start answers
-nothing) leaves a saved complete reading of the same starts, design and
-options in place, and is saved only when there is none. Groups no longer
-in the config are dropped. It returns, per group, the starts that
+option the keys of the ports it maps to, or of the provider a required
+port comes from) and the keys of each start's possible ends as the runtime
+gave them, unfiltered, so changing ``ends`` needs no new reading; positions
+are not saved. A reading counts only for the design and ``provide`` options
+it was read from. A complete reading replaces the saved one; one that is
+not complete (a routed start answers nothing) leaves a saved complete
+reading of the same starts in place, its ``saved`` note saying why when
+that reading does not count, and is saved only when there is none. Groups
+no longer in the config are dropped. It returns, per group, the starts that
 answered nothing and, when complete, the least-total selection over the
 candidates, its total and its crossings. A start that names no pad, or that
 ``route_ends`` refuses, is an error of its group and leaves the reading
@@ -421,11 +422,13 @@ import time
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
 import shapely
+from jitx.circuit import Circuit
 from jitx.circuit import Route
 from jitx.component import Component
 from jitx.controlpoint import ControlPoint, PairInsertion
@@ -2911,31 +2914,51 @@ def _saved_reading(entry: Any) -> tuple[bool, dict[str, list[str]]] | None:
     return group.get("complete") is True, out
 
 
-def _providers(rd: Any, key: _Keys) -> str:
+def _providers(rd: Any, key: _Keys, known: dict[int, str]) -> str:
     """The SHA-256 digest of the design's ``provide`` options: one line per
-    ``Provide``, its key and its options, each option the keys of its
-    target ports, every list sorted. Keys, not object ids or declaration
-    order, so two builds of one source give one digest."""
-    known = key.known(rd)
+    ``Provide``, its name and its options, each option the keys of its
+    target ports, every list sorted and equal lines each counted. A
+    provide's name is its key less trailing list indexes, since
+    ``@provide`` and ``all_of`` make one ``Provide`` per option, indexed in
+    declaration order. Keys, not object ids or declaration order, so two
+    builds of one source give one digest. A target port with no key that is
+    required from another provider (a nested provide) is named by that
+    provider's key; ``known`` keys no circuit, so providers are keyed here."""
+    owners: dict[int, str] = {}
+    for kind in (Circuit, Component):
+        for trace, obj in rd.query(kind):
+            owners.setdefault(id(obj), key(trace))
+
+    def target(port: Any) -> str:
+        found = known.get(id(port))
+        if found is not None:
+            return found
+        provider = Provide.provided_by(Provide.required_through(port) or port)
+        owner = owners.get(id(provider)) if provider is not None else None
+        if owner is not None:
+            return f"required from {owner}"
+        return f"unkeyed {typeof(port).__name__}"
+
     lines: list[str] = []
     for trace, p in rd.query(Provide):
+        path = list(trace.path)
+        while path and isinstance(path[-1], int):
+            path.pop()
+        named = (
+            replace(trace, path=tuple(path)) if len(path) < len(trace.path) else trace
+        )
         options = sorted(
-            json.dumps(
-                sorted(
-                    known.get(id(port), f"unkeyed {typeof(port).__name__}")
-                    for _, port in option
-                )
-            )
+            json.dumps(sorted(target(port) for _, port in option))
             for option in p.options
         )
-        lines.append(json.dumps([key(trace), options]))
+        lines.append(json.dumps([key(named), options]))
     return hashlib.sha256("\n".join(sorted(lines)).encode()).hexdigest()
 
 
-def _origin(rd: Any, key: _Keys) -> dict[str, str]:
+def _origin(rd: Any, key: _Keys, known: dict[int, str]) -> dict[str, str]:
     """What a reading is read under and counts for: the design's name and
     the digest of its ``provide`` options."""
-    return {"design": str(rd.name), "providers": _providers(rd, key)}
+    return {"design": str(rd.name), "providers": _providers(rd, key, known)}
 
 
 def _stale(entry: Any, origin: dict[str, str]) -> str | None:
@@ -2994,7 +3017,7 @@ def pin_ends(rd: Any) -> dict[str, Any]:
     known = m.key.known(rd)
     pads = {m.key(trace): pad for trace, pad in rd.query(Pad)}
     saved, _ = _saved_ends()
-    origin = _origin(rd, m.key)
+    origin = _origin(rd, m.key, known)
     pos = _positions(m)
     keep: dict[str, Any] = {}
     out: dict[str, Any] = {}
@@ -3028,14 +3051,12 @@ def pin_ends(rd: Any) -> dict[str, Any]:
         before = _saved_reading(saved.get(name))
         if complete:
             keep[name], note = reading, "saved"
-        elif (
-            before is not None
-            and before[0]
-            and set(before[1]) == set(starts)
-            and _stale(saved[name], origin) is None
-        ):
+        elif before is not None and before[0] and set(before[1]) == set(starts):
             keep[name] = saved[name]
             note = "not complete: the complete reading saved before is kept"
+            why = _stale(saved[name], origin)
+            if why:
+                note += f", and it does not count here: {why}"
         else:
             keep[name], note = reading, "saved as not complete"
         candidates = _filtered(pool, ends, pos, errors)
@@ -3278,7 +3299,7 @@ def _pin_selection(m: _Model, config: dict[str, Any]) -> dict[str, Any]:
         shape = '{"<pool>": {"starts": [pad keys], "ends": [keys]}}'
         return none | {"errors": [f"pin_selection: write {shape}"], "met": False}
     saved, errors = _saved_ends()
-    origin = _origin(m.rd, m.key)
+    origin = _origin(m.rd, m.key, m.key.known(m.rd))
     pos = _positions(m)
     live = _routed(m)
     stale: list[str] = []

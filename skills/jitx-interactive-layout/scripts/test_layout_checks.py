@@ -900,13 +900,13 @@ class PinEnds(InScratch):
         self.assertNotIn("total_mm", read["bus"])
         self.assertAlmostEqual(read["other"]["total_mm"], 10.0, places=3)
 
-    def test_a_later_reading_that_is_not_complete_keeps_a_matching_one(
+    def test_a_later_reading_that_is_not_complete_keeps_the_complete_one(
         self,
     ) -> None:
         # A complete reading is saved in design "main", whose u1 provides
         # u1.a or u1.b; each row changes what the next reading runs under.
-        # Only a reading of the same design and provide options is kept:
-        # another's is replaced by the new one.
+        # The complete reading is kept whatever it was read under, and the
+        # note says when it does not count under the new one.
         def other_design(live: Live) -> None:
             live.rd.name = "other"
 
@@ -914,8 +914,13 @@ class PinEnds(InScratch):
             live.found[lc.Provide].clear()
             live.provide("u1.gpio", ["u1.a"], ["u1.b"], ["u1.c"])
 
-        rows = ((None, True), (other_design, False), (more_options, False))
-        for change, kept in rows:
+        rows = (
+            (None, None),
+            (other_design, "is for design main, not other"),
+            (more_options, "provide options changed"),
+        )
+        for change, reason in rows:
+            row = change.__name__ if change else "as saved"
             live = two_by_two()
             live.provide("u1.gpio", ["u1.a"], ["u1.b"])
             live.read(BUS)
@@ -927,13 +932,14 @@ class PinEnds(InScratch):
             group = live.read(BUS)["bus"]
             self.assertIs(group["complete"], False)
             self.assertEqual(group["answered_nothing"], ["s1"])
-            if kept:
-                self.assertEqual(saved(), first)
-                continue
-            self.assertEqual(group["saved"], "saved as not complete")
-            self.assertEqual(saved()["bus"]["design"], live.rd.name)
-            self.assertIs(saved()["bus"]["complete"], False)
-            self.assertEqual(saved()["bus"]["ends"], {"s1": [], "s2": ["e2"]})
+            self.assertEqual(saved(), first, row)
+            note = group["saved"]
+            self.assertIn("complete reading saved before is kept", note, row)
+            if reason is None:
+                self.assertNotIn("pin_ends", note, row)
+            else:
+                self.assertIn(reason, note, row)
+                self.assertIn("rerun -f pin_ends", note, row)
         # A group gone from the config is dropped from the file.
         live.read({"other": {"starts": ["s2"], "ends": E12}})
         self.assertEqual(list(saved()), ["other"])
@@ -1090,15 +1096,21 @@ class PinSelection(InScratch):
             )
 
     @staticmethod
-    def provide_digest(targets: list[str]) -> str:
+    def provide_digest(
+        targets: list[str], kind: str = "one_of", required_from: str | None = None
+    ) -> str:
         """The digest of a design built offline whose u1 provides a GPIO on
-        each of ``targets``, its ports, in that order."""
+        each of ``targets``, its ports, in that order, declared with
+        ``@provide.one_of`` (one Provide) or ``@provide`` (one per option).
+        With ``required_from``, a circuit ``hub`` holding two such parts,
+        ``u`` and ``v``, also provides a GPIO whose one option is the GPIO
+        it requires from the child named."""
         from jitx._instantiation import instantiation
         from jitx.circuit import Circuit
         from jitx.common import GPIO
         from jitx.component import Component
         from jitx.landpattern import Landpattern, Pad
-        from jitx.net import Port, provide
+        from jitx.net import Port, Provide, provide
         from jitx.query import query
         from jitx.sample import SampleDesign
         from jitx.shapes.composites import rectangle
@@ -1112,19 +1124,41 @@ class PinSelection(InScratch):
             p2 = P().at(0.0, 0.0)
             p3 = P().at(1.0, 0.0)
 
+        def options(part: Any, g: GPIO) -> list[dict[Port, Port]]:
+            return [{g.gpio: getattr(part, t)} for t in targets]
+
         class MCU(Component):
             a = Port()
             b = Port()
             c = Port()
             landpattern = LP()
 
+            if kind == "one_of":
+
+                @provide.one_of(GPIO)
+                def gpio(self, g: GPIO) -> list[dict[Port, Port]]:
+                    return options(self, g)
+            else:
+
+                @provide(GPIO)
+                def gpio(self, g: GPIO) -> list[dict[Port, Port]]:
+                    return options(self, g)
+
+        class Hub(Circuit):
+            def __init__(self) -> None:
+                self.u = MCU()
+                self.v = MCU()
+
             @provide.one_of(GPIO)
             def gpio(self, g: GPIO) -> list[dict[Port, Port]]:
-                return [{g.gpio: getattr(self, t)} for t in targets]
+                child = getattr(self, str(required_from))
+                return [{g.gpio: Provide.require(GPIO, child).gpio}]
 
         class Top(Circuit):
             def __init__(self) -> None:
                 self.u1 = MCU()
+                if required_from:
+                    self.hub = Hub()
 
         class D(SampleDesign):
             circuit = Top()
@@ -1132,17 +1166,29 @@ class PinSelection(InScratch):
         with instantiation.activate():
             design = D()
         rd = SimpleNamespace(query=lambda kind: query(design, kind, transform=IDENTITY))
-        return lc._providers(rd, lc._Keys(rd))
+        keys = lc._Keys(rd)
+        return lc._providers(rd, keys, keys.known(rd))
 
     def test_the_provide_digest_follows_the_options_not_the_build(self) -> None:
         # Built afresh each call, so no object is shared between builds. The
         # rule: one source gives one digest, and only a change to the set of
-        # options changes it.
-        digest = self.provide_digest
-        self.assertEqual(digest(["a", "b"]), digest(["a", "b"]))
-        self.assertEqual(digest(["a", "b"]), digest(["b", "a"]))
-        self.assertNotEqual(digest(["a", "b"]), digest(["a", "b", "c"]))
-        self.assertNotEqual(digest(["a", "b"]), digest(["a", "c"]))
+        # options changes it, whichever way the provide is declared.
+        for kind in ("one_of", "provide"):
+
+            def digest(targets: list[str]) -> str:
+                return self.provide_digest(targets, kind)
+
+            self.assertEqual(digest(["a", "b"]), digest(["a", "b"]), kind)
+            self.assertEqual(digest(["a", "b"]), digest(["b", "a"]), kind)
+            self.assertNotEqual(digest(["a", "b"]), digest(["a", "b", "c"]), kind)
+            self.assertNotEqual(digest(["a", "b"]), digest(["a", "c"]), kind)
+
+        # An option that is a GPIO required from a child counts by the child.
+        def hub(child: str) -> str:
+            return self.provide_digest(["a", "b"], required_from=child)
+
+        self.assertEqual(hub("u"), hub("u"))
+        self.assertNotEqual(hub("u"), hub("v"))
 
     def test_a_longer_selection_fails_until_accept_gives_a_reason(self) -> None:
         live = two_by_two()
