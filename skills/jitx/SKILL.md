@@ -18,7 +18,7 @@ Bundle 2.1.0 targets JITX 4.8. This table is the only place the skills name supp
 | `jitxlib-standard` | 4.8.0 | `jitxlib-standard` (Step 1); it requires `jitx>=4.8,<4.9` |
 | `jitxlib-parts` | 2.1.0 | `"jitxlib-parts>=2,<3"` (Step 1) |
 | `jitxlib-jlcpcb`, JLCPCB boards only | 4.1.0 | `"jitxlib-jlcpcb>=4,<5"` (`jitx-jlcpcb`, once the user chooses JLCPCB) |
-| `jitxexamples` | 2.2.0 | `--no-deps "jitxexamples>=2.2,<2.3"` (Step 1) |
+| `jitxexamples` | 2.3.0 | `--no-deps "jitxexamples>=2.3,<2.4"` (Step 1) |
 | `jitxlib-mechanical`, mechanical CAD only | 0.3.0 | `pip install "jitxlib-mechanical==0.3.0"` (`jitx-mechanical`) |
 | `jitxlib-step`, board STEP export only | 0.2.0 | `pip install "jitxlib-step==0.2.0"` (`jitx-mechanical`) |
 
@@ -32,19 +32,19 @@ Commands are bash. In Windows PowerShell: use `python` for `python3`, activate w
 
 ### Step 1: CLI and packages
 
-In an existing project, activate its venv, read `jitx --version` (with no venv, the `jitx` bound in its `pyproject.toml`), and ask before moving it to another line. On a yes, first change the bound an earlier bundle wrote there (`jitx>=4.6,<4.7`) to `jitx>=4.8,<4.9` and take `jitxexamples` out of its `dependencies`: Step 2's install fails with `ResolutionImpossible` while either stands, and until it runs pip may report that the project requires the old `jitx`.
+In an existing project, activate its venv, read `jitx --version` (with no venv, the `jitx` bound in its `pyproject.toml`), and ask before moving it to another line. On a yes, first change the bounds an earlier bundle wrote there to the table's (`jitx>=4.6,<4.7` to `jitx>=4.8,<4.9`, and the `jitxexamples` bound where its `dependencies` list one): Step 2's install fails with `ResolutionImpossible` while either stands, and until it runs pip may report that the project requires the old `jitx`.
 
 ```bash
 [ -d .venv ] || python3 -m venv .venv
 source .venv/bin/activate          # Git Bash on Windows: .venv/Scripts/activate
 python -c 'import sys; assert sys.version_info >= (3, 12), sys.version'
 pip install "jitx>=4.8,<4.9" jitxlib-standard "jitxlib-parts>=2,<3" ruff pyright
-pip install --no-deps --upgrade "jitxexamples>=2.2,<2.3"
+pip install --no-deps --upgrade "jitxexamples>=2.3,<2.4"
 pip install "eseries>=1.2.1,<2"   # jitxexamples imports it; the lines above don't bring it
 jitx --version
 ```
 
-`jitx` brings the framework and CLI but no `jitxlib`: `jitxlib-standard` gives `jitxlib.landpatterns`, `.symbols`, `.protocols`, `.bundles`, `.via_structures` and `.physics`; `jitxlib-parts` the `Resistor`/`Capacitor`/`Inductor` queries; `jitxlib-jlcpcb`, only once the user chooses JLCPCB (`jitx-jlcpcb`), its substrates and parts. `jitxexamples` holds the worked patterns, example components and example parts CSV the other skills point at; `--no-deps` keeps its own pins off the project's packages. pip may then report that `jitxexamples` requires `jitx` and `jitxlib-standard` below 4.7 and a `jitxlib-jlcpcb` that is not installed: expected, so install or downgrade nothing for it. Never list it in the project's `dependencies`: those requirements fail Step 2's install.
+`jitx` brings the framework and CLI but no `jitxlib`: `jitxlib-standard` gives `jitxlib.landpatterns`, `.symbols`, `.protocols`, `.bundles`, `.via_structures` and `.physics`; `jitxlib-parts` the `Resistor`/`Capacitor`/`Inductor` queries; `jitxlib-jlcpcb`, only once the user chooses JLCPCB (`jitx-jlcpcb`), its substrates and parts. `jitxexamples` holds the worked patterns, example components and example parts CSV the other skills point at; `--no-deps` keeps its own pins off the project's packages. pip may then report that `jitxexamples` requires a `jitxlib-jlcpcb` that is not installed: expected, so install nothing for it. It is a project dependency only when the design imports it (`jitx-layout-constraints`).
 
 If the assertion fails, recreate `.venv` with Python 3.12 or newer.
 

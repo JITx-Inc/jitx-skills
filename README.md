@@ -253,7 +253,7 @@ jitx-skills/
 ## Requirements
 
 - A JITX Python project with `pyproject.toml` containing a JITX dependency
-- JITX 4.8 (`jitx>=4.8,<4.9`) and the JITX 4.8 runtime, with `jitxlib-standard` 4.8, `jitxlib-parts` 2.x, `jitxexamples` 2.2.x and, for JLCPCB boards, `jitxlib-jlcpcb` 4.x; for mechanical CAD, `jitxlib-mechanical` 0.3 and `jitxlib-step` 0.2, both from PyPI. This release targets JITX 4.8 only. Releases 2.0.0 and 1.8.1 target JITX 4.6, release 1.7.0 documents the JITX 4.2 API, and no release targets 4.4, so move an older project to 4.8 before using these skills. The released versions the skills were checked against are in the Supported versions table in `skills/jitx/SKILL.md`.
+- JITX 4.8 (`jitx>=4.8,<4.9`) and the JITX 4.8 runtime, with `jitxlib-standard` 4.8, `jitxlib-parts` 2.x, `jitxexamples` 2.3.x and, for JLCPCB boards, `jitxlib-jlcpcb` 4.x; for mechanical CAD, `jitxlib-mechanical` 0.3 and `jitxlib-step` 0.2, both from PyPI. This release targets JITX 4.8 only. Releases 2.0.0 and 1.8.1 target JITX 4.6, release 1.7.0 documents the JITX 4.2 API, and no release targets 4.4, so move an older project to 4.8 before using these skills. The released versions the skills were checked against are in the Supported versions table in `skills/jitx/SKILL.md`.
 - Python 3.12+
 - For datasheet processing: `pip install pymupdf`
 
