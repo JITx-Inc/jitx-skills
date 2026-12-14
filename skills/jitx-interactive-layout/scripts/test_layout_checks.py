@@ -515,32 +515,38 @@ class PadExits(unittest.TestCase):
 
     def test_a_trace_over_the_pad_leaves_it_at_each_crossing(self) -> None:
         # Both ends of each centreline are off u1.out (x 10.97 to 11.57,
-        # y -0.75 to 0.75), and each is drawn both ways round. ENTER_SIDE
-        # crosses the end y = -0.75 at x = 11.27 (an end exit) and the +x
-        # long side x = 11.57 at y = 0 (a side exit toward u1.p2, 0.67 away,
-        # inside twice the pad's width, 1.2). THROUGH runs the long axis
-        # x = 11.27 and crosses both ends, y = -0.75 and y = 0.75: two end
-        # exits and nothing toward a neighbour.
+        # y -0.75 to 0.75). ENTER_SIDE crosses the end y = -0.75 at
+        # x = 11.27 (an end exit) and the +x long side x = 11.57 at y = 0 (a
+        # side exit toward u1.p2, 0.67 away, inside twice the pad's width,
+        # 1.2). THROUGH runs the long axis x = 11.27 and crosses both ends,
+        # y = -0.75 and y = 0.75: two end exits and nothing toward a
+        # neighbour. ACROSS crosses both long sides at y = 0: x = 10.97
+        # toward u1.p0 and x = 11.57 toward u1.p2, each 0.67 away. Drawn the
+        # other way round, each reads the same, entry for entry.
         enter_side = [(11.27, -2.0), (11.27, 0.0), (11.9, 0.0), (11.9, 3.0)]
         through = [(11.27, -3.0), (11.27, 3.0)]
+        across = [(10.6, 0.0), (11.9, 0.0)]
         for track, expected, toward in (
-            (enter_side, (1, 2, 1, 1), [("u1.out", "VDD", "u1.p2")]),
-            (enter_side[::-1], (1, 2, 1, 1), [("u1.out", "VDD", "u1.p2")]),
+            (enter_side, (1, 2, 1, 1), ["u1.p2"]),
             (through, (1, 2, 2, 0), []),
-            (through[::-1], (1, 2, 2, 0), []),
+            (across, (1, 2, 0, 2), ["u1.p0", "u1.p2"]),
         ):
-            board = Board()
-            lead_row(board, ROW, 11.27)
-            board.track(track, width=0.2)
-            out = pad_exits(board)
-            self.assertEqual(counts(out), expected, track[0])
+            listed: list[list[tuple[str, str, str]]] = []
+            for drawn in (track, track[::-1]):
+                board = Board()
+                lead_row(board, ROW, 11.27)
+                board.track(drawn, width=0.2)
+                out = pad_exits(board)
+                self.assertEqual(counts(out), expected, drawn[0])
+                self.assertEqual(out["side_only"], [], drawn[0])
+                self.assertIs(out["met"], not toward, drawn[0])
+                listed.append(
+                    [(e["pad"], e["net"], e["toward"]) for e in out["toward_neighbour"]]
+                )
             self.assertEqual(
-                [(e["pad"], e["net"], e["toward"]) for e in out["toward_neighbour"]],
-                toward,
-                track[0],
+                sorted(listed[0]), [("u1.out", "VDD", n) for n in toward], track[0]
             )
-            self.assertEqual(out["side_only"], [], track[0])
-            self.assertIs(out["met"], not toward, track[0])
+            self.assertEqual(listed[0], listed[1], track[0])
 
     def test_a_stub_that_stops_at_the_pad_outline_is_not_an_exit(self) -> None:
         # The centreline runs from the pad's centre to its +x long side

@@ -2555,7 +2555,7 @@ def _exit_accept(spec: Any, leads: set[str], errors: list[str]) -> dict[str, str
 
 def _leaves_at(line: LineString, pad: BaseGeometry) -> list[XY]:
     """Every point where a trace's centreline crosses a pad's outline, in
-    no order: a centreline that passes over the pad crosses it twice,
+    sorted order: a centreline that passes over the pad crosses it twice,
     whichever way it was drawn. When only its width touches the pad, the
     pad's nearest point to it. Empty when the centreline never leaves the
     pad."""
@@ -2563,7 +2563,7 @@ def _leaves_at(line: LineString, pad: BaseGeometry) -> list[XY]:
     if grown.covers(line):
         return []
     # The pieces off the pad end on its outline or at a free end of the
-    # centreline; an end of the centreline on the outline is a crossing.
+    # centreline.
     outside = line.difference(grown)
     ends = [
         (float(x), float(y))
@@ -2579,7 +2579,7 @@ def _leaves_at(line: LineString, pad: BaseGeometry) -> list[XY]:
     for q in ends:
         if all(math.dist(q, p) > EXIT_SNAP for p in points):
             points.append(q)
-    return points
+    return sorted(points)
 
 
 def _pad_exits(m: _Model, config: dict[str, Any], scope: list[str]) -> dict[str, Any]:
