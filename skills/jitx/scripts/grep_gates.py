@@ -38,6 +38,7 @@ import os
 import re
 import sys
 import tokenize
+from collections.abc import Callable
 
 TOP_LEVEL_PATH = os.environ.get("TOP_LEVEL_PATH", "designs")
 
@@ -146,31 +147,33 @@ def report(label, hits, severity, quiet):
         review += count
 
 
-def is_top_level_module(path: str) -> bool:
-    """Whether the file is a `main.py`, where a single-design project keeps its
-    top-level design: net symbols belong there as they do under TOP_LEVEL_PATH."""
-    return os.path.basename(path) == "main.py"
+def is_top_level_module(path: str, src_dir: str) -> bool:
+    """Whether the file is the `main.py` at the top of the scanned tree, where a
+    single-design project keeps its top-level design: net symbols belong there
+    as they do under TOP_LEVEL_PATH. A `main.py` further down is a subcircuit's."""
+    return os.path.relpath(path, src_dir) == "main.py"
 
 
 def run_check(
-    label,
-    pattern,
-    exclude_top,
-    severity,
-    src_dir,
-    source_files,
-    quiet,
-    skip=None,
-):
+    label: str,
+    pattern: str,
+    exclude_top: bool,
+    severity: str,
+    src_dir: str,
+    source_files: dict[str, list[str]],
+    quiet: bool,
+    skip: Callable[[str, str], bool] | None = None,
+) -> None:
     hits = run_search(pattern, exclude_top, src_dir, source_files)
     if skip:
-        hits = [h for h in hits if not skip(h[0])]
+        hits = [h for h in hits if not skip(h[0], src_dir)]
     report(label, hits, severity, quiet)
 
 
-def is_si_definition_site(path):
+def is_si_definition_site(path: str, src_dir: str) -> bool:
     """Paths where an SI constructor call is a definition or a harness, not a
-    misplaced application.
+    misplaced application, read from the file's path below the scanned tree: a
+    directory above it says nothing about the file.
 
     The pattern below cannot tell `Constrain(...)` inside a SignalConstraint
     class from `Constrain(...)` misapplied inside an ordinary subcircuit, and a
@@ -178,12 +181,11 @@ def is_si_definition_site(path):
     Narrowing where it looks is the fix; dropping its severity would leave the
     rule enforced only by self-reported prose.
     """
-    norm = path.replace(os.sep, "/")
-    parts = norm.split("/")
+    parts = os.path.relpath(path, src_dir).split(os.sep)
     base = parts[-1]
     return (
         "constraints" in parts
-        or base == "main.py"
+        or is_top_level_module(path, src_dir)
         or base.startswith("test_")
         or base.endswith("_test.py")
         or "tests" in parts

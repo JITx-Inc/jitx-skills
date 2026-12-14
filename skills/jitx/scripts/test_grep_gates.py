@@ -68,15 +68,18 @@ class GrepGateTraversalTests(unittest.TestCase):
 SHORT_TRACE_LABEL = "(power-rail cap rule)"
 
 
-def run_gates(files: dict[str, str]) -> subprocess.CompletedProcess[str]:
-    """Write `files` into a fresh source tree and run the gates over it."""
+def run_gates(
+    files: dict[str, str], root: str = ""
+) -> subprocess.CompletedProcess[str]:
+    """Write `files` into a fresh tree and run the gates over its `root`
+    directory (the whole tree when empty)."""
     with tempfile.TemporaryDirectory(prefix="grep-gates-test-") as temporary:
         for name, text in files.items():
             path = Path(temporary) / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
         return subprocess.run(
-            [sys.executable, str(SCRIPT), temporary],
+            [sys.executable, str(SCRIPT), str(Path(temporary) / root)],
             capture_output=True,
             text=True,
             check=False,
@@ -140,10 +143,52 @@ class NetSymbolGateTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_net_symbol_in_a_subcircuit_is_a_hard_fail(self) -> None:
-        result = run_gates({"circuits/ldo.py": SYMBOL_ON_GROUND})
-        self.assertIn(f"HIT 1 {NET_SYMBOL_LABEL}", result.stdout)
-        self.assertIn(f"{Path('circuits') / 'ldo.py'}:", result.stdout)
-        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        # Only the main.py at the top of the scanned namespace holds the
+        # top-level design: one further down is a subcircuit's module.
+        for name in ("circuits/ldo.py", "circuits/reg/main.py"):
+            with self.subTest(name=name):
+                result = run_gates({name: SYMBOL_ON_GROUND})
+                self.assertIn(f"HIT 1 {NET_SYMBOL_LABEL}", result.stdout)
+                self.assertIn(f"{Path(name)}:", result.stdout)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+
+
+SI_LABEL = "SI/top-level applications outside designs/"
+
+CONSTRAINT_APPLIED = """\
+from jitx.si import Constrain
+
+
+class Reg(Circuit):
+    def __init__(self) -> None:
+        self.cst = Constrain(self.topology)
+"""
+
+
+class SiApplicationGateTests(unittest.TestCase):
+    def test_only_paths_inside_the_namespace_exempt_a_file(self) -> None:
+        # The exemptions (the top-level main.py, constraints/, tests/) are read
+        # from a file's path below the scanned namespace. A main.py further
+        # down is a subcircuit's, and a directory above the namespace says
+        # nothing about the file.
+        for files, root, exit_code in (
+            ({"main.py": CONSTRAINT_APPLIED}, "", 0),
+            ({"constraints/ddr.py": CONSTRAINT_APPLIED}, "", 0),
+            ({"circuits/reg/main.py": CONSTRAINT_APPLIED}, "", 1),
+            ({"tests/pkg/circuits/reg.py": CONSTRAINT_APPLIED}, "tests/pkg", 1),
+            (
+                {"constraints/pkg/circuits/reg.py": CONSTRAINT_APPLIED},
+                "constraints/pkg",
+                1,
+            ),
+        ):
+            with self.subTest(files=sorted(files), root=root):
+                result = run_gates(files, root)
+                expected = f"HIT 1 {SI_LABEL}" if exit_code else f"no hits: {SI_LABEL}"
+                self.assertIn(expected, result.stdout)
+                self.assertEqual(
+                    result.returncode, exit_code, result.stdout + result.stderr
+                )
 
 
 class PowerRailCapacitorGateTests(unittest.TestCase):
