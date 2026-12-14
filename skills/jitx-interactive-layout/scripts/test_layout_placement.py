@@ -55,25 +55,46 @@ def comp(
 
 
 def write_state(
-    folder: str, components: list[dict[str, Any]], pads: list[dict[str, Any]]
+    folder: str,
+    components: list[dict[str, Any]],
+    pads: list[dict[str, Any]],
+    holes: list[Ring] | None = None,
 ) -> Path:
+    """A 20 x 20 board at the origin with the board cutouts ``holes``. With
+    None the state has no ``board_holes``: it does not say which cutouts the
+    board has."""
+    state: dict[str, Any] = {
+        "design": "test",
+        "board": ring(0.0, 0.0, 20.0, 20.0),
+        "components": components,
+        "pads": pads,
+    }
+    if holes is not None:
+        state["board_holes"] = holes
     path = Path(folder) / "state.json"
-    path.write_text(
-        json.dumps(
-            {
-                "design": "test",
-                "board": ring(0.0, 0.0, 20.0, 20.0),
-                "components": components,
-                "pads": pads,
-            }
-        )
-    )
+    path.write_text(json.dumps(state))
     return path
 
 
 def board(components: list[dict[str, Any]], pads: list[dict[str, Any]]) -> lp.Board:
     with tempfile.TemporaryDirectory() as folder:
-        return lp.load(write_state(folder, components, pads))
+        return lp.load(write_state(folder, components, pads, []))
+
+
+def from_state(
+    items: tuple[tuple[dict[str, Any], list[dict[str, Any]]], ...],
+    holes: list[Ring] | None,
+) -> lp.Board:
+    """``assemble``'s board from a state with ``holes`` as ``write_state``
+    takes them, None included."""
+    with tempfile.TemporaryDirectory() as folder:
+        path = write_state(
+            folder,
+            [c for c, _ in items],
+            [p for _, pads in items for p in pads],
+            holes,
+        )
+        return lp.load(path)
 
 
 def ic(east: list[tuple[float, str]]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -852,6 +873,36 @@ class Keepouts(unittest.TestCase):
             hx, hy = (1.0, 0.5) if spot["rotation"] in (0.0, 180.0) else (0.5, 1.0)
             self.assertLessEqual(spot["y"] + hy, 10.0 + 1e-9, spot)
             self.assertLessEqual(abs(spot["x"]) + hx, 10.0 + 1e-9, spot)
+
+    def test_search_keeps_the_keep_out_off_a_board_cutout(self) -> None:
+        # A slot over x 2 to 3 and y -1 to 1, against the IC's east edge. On
+        # the solid board the nearest spot has c1's pad 0.25 from the pin's
+        # edge at x = 2, with |y| <= 0.4 to face it: its courtyard starts at
+        # x = 2 and spans y +-0.5 about that, over the slot. So no spot clear
+        # of the slot has that gap.
+        items = (ic([(0.0, "VDD")]), cap("c1", 8.0, 8.0, "VDD", "GND"))
+        slot = (2.0, -1.0, 3.0, 1.0)
+        kw: dict[str, Any] = {"step": 0.25, "radius": 3.0, "top": 10**6, "spread": 0.0}
+        solid = lp.search(from_state(items, []), "c1", "u1:p.1", **kw)["spots"]
+        self.assertEqual(solid[0]["gap_mm"], 0.25)
+        self.assertGreater(overlap_area(court_of(solid[0]), slot), 1e-9)
+        cut = from_state(items, [ring(2.5, 0.0, 1.0, 2.0)])
+        spots = lp.search(cut, "c1", "u1:p.1", **kw)["spots"]
+        self.assertTrue(spots)
+        self.assertGreater(spots[0]["gap_mm"], 0.25)
+        for spot in spots:
+            self.assertLess(overlap_area(court_of(spot), slot), 1e-9, spot)
+
+    def test_a_state_without_board_cutouts_says_so(self) -> None:
+        items = (ic([(0.0, "VDD")]), cap("c1", 8.0, 8.0, "VDD", "GND"))
+        for holes, said in (([], False), (None, True)):
+            found = lp.search(from_state(items, holes), "c1", "u1:p.1", radius=1.0)
+            with self.subTest(holes=holes):
+                self.assertEqual(
+                    any("board cutout" in n for n in found["notes"]),
+                    said,
+                    found["notes"],
+                )
 
 
 class ExitCodes(unittest.TestCase):

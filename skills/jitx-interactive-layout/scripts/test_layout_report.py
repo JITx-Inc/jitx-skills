@@ -259,7 +259,7 @@ SUMMARY_DRIVER = textwrap.dedent(
     from jitx.layerindex import Side
     from jitx.net import Port
     from jitx.query import query
-    from jitx.sample import SampleDesign
+    from jitx.sample import SampleBoard, SampleDesign, SampleSubstrate
     from jitx.shapes.composites import rectangle
     from jitx.shapes.primitive import Circle
     from jitx.transform import IDENTITY
@@ -276,6 +276,11 @@ SUMMARY_DRIVER = textwrap.dedent(
         p1 = P().at(-0.5, 0.2)
         p2 = P().at(0.5, 0.2)
         courtyard = Courtyard(rectangle(2.0, 1.0).at(0.0, 0.2))
+
+
+    class Brd(SampleBoard):
+        def __init__(self) -> None:
+            self.slot = Cutout(rectangle(1.0, 3.0).at(-15.0, -15.0))
 
 
     class LongLP(Landpattern):
@@ -337,9 +342,12 @@ SUMMARY_DRIVER = textwrap.dedent(
             self.v = C().at(20.5, -0.2, on=Side.Bottom)
             self.w = C().at(0.0, 10.0)
             self.x = C().at(1.0, 10.0)
+            self.slot = Cutout(rectangle(2.0, 1.0).at(15.0, 15.0))
+            self.via = SampleSubstrate.THVia().at(5.0, 15.0)
 
 
     class D(SampleDesign):
+        board = Brd()
         circuit = Top()
 
 
@@ -386,7 +394,13 @@ class SummaryOverlaps(unittest.TestCase):
     no hole: s's copper is on top only, so the two do not meet.
 
     w at (0, 10) and x at (1, 10) have courtyards over x -1 to 1 and 0 to 2,
-    y 9.7 to 10.7: 1.0 mm2 of courtyard overlap, listed there only."""
+    y 9.7 to 10.7: 1.0 mm2 of courtyard overlap, listed there only.
+
+    The 50 by 50 board has two cutouts: a 1.0 by 3.0 slot the board holds at
+    (-15, -15), over x -15.5 to -14.5 and y -16.5 to -13.5, and a 2.0 by 1.0
+    slot the top circuit holds at (15, 15), over x 14 to 16 and y 14.5 to
+    15.5. t's pad hole and the drill of a through via at (5, 15) are not
+    board cutouts."""
 
     summary: dict[str, Any]
     state: dict[str, Any]
@@ -422,6 +436,20 @@ class SummaryOverlaps(unittest.TestCase):
             if p["key"].split(".")[0] in ("t", "s")
         }
         self.assertEqual(holes, {"t": True, "s": False})
+
+    def test_state_gives_board_cutouts_and_no_other_hole(self) -> None:
+        rings = sorted(
+            [
+                min(x for x, _ in ring),
+                min(y for _, y in ring),
+                max(x for x, _ in ring),
+                max(y for _, y in ring),
+            ]
+            for ring in self.state["board_holes"]
+        )
+        self.assertEqual(
+            rings, [[-15.5, -16.5, -14.5, -13.5], [14.0, 14.5, 16.0, 15.5]]
+        )
 
 
 if __name__ == "__main__":

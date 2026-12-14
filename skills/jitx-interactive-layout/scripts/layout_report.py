@@ -11,7 +11,9 @@ the session was started in, and returns a short summary that ``exec`` prints.
 
 ``main`` writes ``state.json``, in board-absolute millimetres:
 
-* ``board``: outline points; ``conductors``: copper layer count.
+* ``board``: outline points; ``board_holes``: a ring of points for each
+  board cutout inside the outline, from ``board_geometry``;
+  ``conductors``: copper layer count.
 * ``via_definitions``: name, layers, diameter, hole, via-in-pad.
 * ``components``: key, part number, placement ``[x, y, rotation, side]`` or
   null, courtyard bounds on the board (null when unplaced), and
@@ -130,7 +132,7 @@ from jitx.component import Component
 from jitx.controlpoint import ControlPoint
 from jitx.copper import Pour
 from jitx.feature import Courtyard, Cutout
-from jitx.inspect import Trace, extract
+from jitx.inspect import Trace, extract, visit
 from jitx.issue import (
     CategoryStatus,
     DesignIssue,
@@ -254,6 +256,31 @@ def _outline(geom: BaseGeometry) -> list[list[float]] | None:
         if isinstance(poly, ShapelyPolygon)
         else None
     )
+
+
+def _holes(geom: BaseGeometry) -> list[list[list[float]]]:
+    """The interior rings of a board that is one polygon; none for any other
+    shape, whose ``_outline`` is its convex hull."""
+    if not isinstance(geom, ShapelyPolygon):
+        return []
+    return [[_xy(p) for p in ring.coords] for ring in geom.interiors]
+
+
+def board_geometry(rd: Any) -> BaseGeometry:
+    """The board the checks measure against: ``rd.root.board.shape`` less
+    every ``Cutout`` outside a component, on a circuit or on the board. A
+    cutout inside a component (a pad's hole, a mounting hole in its land
+    pattern) moves with its part and is not a board cutout. The tree is
+    walked with ``visit``, not ``rd.query``, which also turns every via into
+    the ``Cutout`` of its drill. Shared with ``layout_checks.py``'s
+    ``sanity``."""
+    board = rd.root.board.shape.to_shapely().g
+    cutouts = [
+        (trace.transform * cutout.shape).to_shapely().g
+        for trace, cutout in visit(rd.root, Cutout, opaque=(Component,))
+        if trace.transform is not None
+    ]
+    return board.difference(unary_union(cutouts)) if cutouts else board
 
 
 def _write(name: str, payload: dict[str, Any]) -> str:
@@ -682,10 +709,11 @@ def main(rd: Any) -> dict[str, Any]:
         net = rd.nets.find(obj)
         return None if net is None else net.name
 
-    board = root.board.shape.to_shapely().g
+    board = board_geometry(rd)
     state: dict[str, Any] = {
         "design": rd.name,
         "board": _outline(board),
+        "board_holes": _holes(board),
         "conductors": len(root.substrate.stackup.conductors),
         "via_definitions": [],
         "components": [],
