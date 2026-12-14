@@ -67,8 +67,8 @@ Acceptance blocks on: a `FAIL` line; an `ERROR` line, unless the block records w
 
 A hard-fail hit blocks acceptance and takes no disposition:
 
-- `SI/top-level applications outside designs/`: checked in `<ns>/` except `designs/`, `constraints/`, `main.py` and tests. A comment spelling out the call trips it: reword it.
-- `Net symbols (GroundSymbol/PowerSymbol) outside designs/`: checked in `<ns>/` except `designs/` and `main.py`.
+- `SI/top-level applications outside designs/`: checked in `<ns>/` except `designs/`, `constraints/`, `<ns>/main.py` and tests. A comment spelling out the call trips it: reword it.
+- `Net symbols (GroundSymbol/PowerSymbol) outside designs/`: checked in `<ns>/` except `designs/` and `<ns>/main.py`.
 - `setattr/getattr on self (JITX convention)`: checked everywhere.
 
 Each review-required hit gets `fix`, `accept: <reason>` or `deferred: <named follow-up>`. Accept only:

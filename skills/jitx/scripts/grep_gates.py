@@ -311,7 +311,7 @@ def main():
         skip=is_si_definition_site,
     )
 
-    # Net symbols outside designs/ and main.py
+    # Net symbols outside designs/ and the top-level main.py
     run_check(
         f"Net symbols (GroundSymbol/PowerSymbol) outside {TOP_LEVEL_PATH}/",
         r"\b(GroundSymbol|PowerSymbol)\s*\(",
