@@ -298,20 +298,20 @@ Run ``-f pin_ends`` before any signal of the pool is routed: it asks
 ``rd.layout.route_ends`` for every start and writes ``pin-ends.json``, per
 group ``complete`` (every start answered at least one end), ``design`` (the
 design's name), ``providers`` (a digest of its ``provide`` options, each
-option the keys of the ports it maps to, or of the provider a required
-port comes from) and the keys of each start's possible ends as the runtime
-gave them, unfiltered, so changing ``ends`` needs no new reading; positions
-are not saved. A reading counts only for the design and ``provide`` options
-it was read from. A complete reading replaces the saved one; one that is
-not complete (a routed start answers nothing) leaves a saved complete
-reading of the same starts in place, its ``saved`` note saying why when
-that reading does not count, and is saved only when there is none. Groups
-no longer in the config are dropped. It returns, per group, the starts that
-answered nothing and, when complete, the least-total selection over the
-candidates, its total and its crossings. A start that names no pad, or that
-``route_ends`` refuses, is an error of its group and leaves the reading
-not complete. It fails when the config names no group, a group has no
-``ends``, or the installed jitx has no ``route_ends``.
+option its bundle ports with the key of the port each maps to, or of the
+provider a required port comes from) and the keys of each start's possible
+ends as the runtime gave them, unfiltered, so changing ``ends`` needs no new
+reading; positions are not saved. A reading counts only for the design and
+``provide`` options it was read from. A complete reading replaces the saved
+one; one that is not complete (a routed start answers nothing) leaves a
+saved complete reading of the same starts in place, its ``saved`` note
+saying why when that reading does not count, and is saved only when there
+is none. Groups no longer in the config are dropped. It returns, per
+group, the starts that answered nothing and, when complete, the least-total
+selection over the candidates, its total and its crossings. A start that
+names no pad, or that ``route_ends`` refuses, is an error of its group and
+leaves the reading not complete. It fails when the config names no group, a
+group has no ``ends``, or the installed jitx has no ``route_ends``.
 The check reads the saved file. Per group: ``read`` (``complete``,
 ``partial``, ``none``, ``stale`` when the saved reading does not count for
 the design or its ``provide`` options, or ``unavailable`` when there is no
@@ -421,23 +421,21 @@ import sys
 import time
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass, field
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
 import shapely
-from jitx.circuit import Circuit
-from jitx.circuit import Route
+from jitx.circuit import Circuit, Route
 from jitx.component import Component
 from jitx.controlpoint import ControlPoint, PairInsertion
 from jitx.copper import Pour
 from jitx.feature import Courtyard, Cutout
-from jitx.inspect import decompose, extract
+from jitx.inspect import decompose, extract, visit
 from jitx.landpattern import Pad, PadShape
 from jitx.layerindex import Side
-from jitx.net import Provide
+from jitx.net import Port, Provide
 from jitx.proxy import typeof
 from jitx.run.layout import RequestRejected
 from jitx.shapes.primitive import Arc, ArcPolyline, Polyline, discretize
@@ -2915,14 +2913,15 @@ def _saved_reading(entry: Any) -> tuple[bool, dict[str, list[str]]] | None:
 
 def _providers(rd: Any, key: _Keys, known: dict[int, str]) -> str:
     """The SHA-256 digest of the design's ``provide`` options: one line per
-    ``Provide``, its name and its options, each option the keys of its
-    target ports, every list sorted and equal lines each counted. A
-    provide's name is its key less trailing list indexes, since
-    ``@provide`` and ``all_of`` make one ``Provide`` per option, indexed in
-    declaration order. Keys, not object ids or declaration order, so two
-    builds of one source give one digest. A target port with no key that is
-    required from another provider (a nested provide) is named by that
-    provider's key; ``known`` keys no circuit, so providers are keyed here."""
+    ``Provide``, its name, its bundle's type and its options, each option
+    its bundle ports by name with the key of the port each maps to, every
+    list sorted and equal lines each counted. A provide's name is its key
+    less trailing list indexes, since ``@provide`` and ``all_of`` make one
+    ``Provide`` per option, indexed in declaration order. Keys and names,
+    not object ids or declaration order, so two builds of one source give
+    one digest. A target port with no key that is required from another
+    provider (a nested provide) is named by that provider's key; ``known``
+    keys no circuit, so providers are keyed here."""
     owners: dict[int, str] = {}
     for kind in (Circuit, Component):
         for trace, obj in rd.query(kind):
@@ -2946,11 +2945,17 @@ def _providers(rd: Any, key: _Keys, known: dict[int, str]) -> str:
         named = (
             replace(trace, path=tuple(path)) if len(path) < len(trace.path) else trace
         )
+        names = {
+            id(port): ".".join(str(part) for part in found.path)
+            for found, port in visit(p.bundle, Port)
+        }
         options = sorted(
-            json.dumps(sorted(target(port) for _, port in option))
+            json.dumps(
+                sorted([names.get(id(port), ""), target(to)] for port, to in option)
+            )
             for option in p.options
         )
-        lines.append(json.dumps([key(named), options]))
+        lines.append(json.dumps([key(named), typeof(p.bundle).__name__, options]))
     return hashlib.sha256("\n".join(sorted(lines)).encode()).hexdigest()
 
 

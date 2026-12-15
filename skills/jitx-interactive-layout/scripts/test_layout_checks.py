@@ -866,7 +866,10 @@ class Live:
 
         opts = [[(SimpleNamespace(), port(k)) for k in keys] for keys in options]
         self.found.setdefault(lc.Provide, []).append(
-            (SimpleNamespace(path=key.split(".")), SimpleNamespace(options=opts))
+            (
+                SimpleNamespace(path=key.split(".")),
+                SimpleNamespace(options=opts, bundle=Port()),
+            )
         )
 
     def _config(self, groups: dict[str, Any]) -> dict[str, Any]:
@@ -1294,6 +1297,86 @@ class PinSelection(InScratch):
 
         self.assertEqual(hub("u"), hub("u"))
         self.assertNotEqual(hub("u"), hub("v"))
+
+    @staticmethod
+    def mapping_digest(first: str, second: str, kind: str) -> str:
+        """The digest of a design built offline whose u1 has ports ``a`` and
+        ``b``. ``pair``: u1 provides one option, a two-port bundle with its
+        ``tx`` on ``first`` and its ``rx`` on ``second``. ``bundles``: the
+        top circuit holds a list of two provides of different bundle types,
+        each with one port named ``gpio``, the first on ``first`` and the
+        second on ``second``."""
+        from jitx._instantiation import instantiation
+        from jitx.circuit import Circuit
+        from jitx.common import GPIO
+        from jitx.component import Component
+        from jitx.landpattern import Landpattern, Pad
+        from jitx.net import Port, Provide, provide
+        from jitx.query import query
+        from jitx.sample import SampleDesign
+        from jitx.shapes.composites import rectangle
+        from jitx.transform import IDENTITY
+
+        class P(Pad):
+            shape = rectangle(0.6, 0.4)
+
+        class LP(Landpattern):
+            p1 = P().at(-1.0, 0.0)
+            p2 = P().at(0.0, 0.0)
+
+        class Link(Port):
+            tx = Port()
+            rx = Port()
+
+        class Twin(Port):
+            gpio = Port()
+
+        class MCU(Component):
+            a = Port()
+            b = Port()
+            landpattern = LP()
+
+            if kind == "pair":
+
+                @provide.one_of(Link)
+                def link(self, link: Link) -> list[dict[Port, Port]]:
+                    return [
+                        {link.tx: getattr(self, first), link.rx: getattr(self, second)}
+                    ]
+
+        class Top(Circuit):
+            def __init__(self) -> None:
+                self.u1 = MCU()
+                if kind == "bundles":
+                    u1 = self.u1
+                    self.provs = [
+                        Provide(GPIO).one_of(lambda g: [{g.gpio: getattr(u1, first)}]),
+                        Provide(Twin).one_of(lambda t: [{t.gpio: getattr(u1, second)}]),
+                    ]
+
+        class D(SampleDesign):
+            circuit = Top()
+
+        with instantiation.activate():
+            design = D()
+        rd = SimpleNamespace(query=lambda kind: query(design, kind, transform=IDENTITY))
+        keys = lc._Keys(rd)
+        return lc._providers(rd, keys, keys.known(rd))
+
+    def test_the_provide_digest_follows_which_port_serves_which(self) -> None:
+        # The same two target ports either way round: an option is a mapping,
+        # so which bundle port, and which bundle, a port serves is part of it.
+        for kind in ("pair", "bundles"):
+            self.assertEqual(
+                self.mapping_digest("a", "b", kind),
+                self.mapping_digest("a", "b", kind),
+                kind,
+            )
+            self.assertNotEqual(
+                self.mapping_digest("a", "b", kind),
+                self.mapping_digest("b", "a", kind),
+                kind,
+            )
 
     def test_a_longer_selection_fails_until_accept_gives_a_reason(self) -> None:
         live = two_by_two()
