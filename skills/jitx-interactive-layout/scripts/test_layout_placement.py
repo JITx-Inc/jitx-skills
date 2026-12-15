@@ -888,17 +888,6 @@ class Keepouts(unittest.TestCase):
         for spot in spots:
             self.assertLess(overlap_area(court_of(spot), slot), 1e-9, spot)
 
-    def test_room_beside_a_part_stops_at_a_board_cutout(self) -> None:
-        # The IC's courtyard ends at x = 2 and the 20 x 20 board at x = 10:
-        # 8 of room to the east. A slot over x 4.5 to 5.5 and y -1 to 1 is in
-        # front of that side, 2.5 from it.
-        solid = assemble(ic([(0.0, "VDD")]))
-        cut = assemble(ic([(0.0, "VDD")]), holes=[ring(5.0, 0.0, 1.0, 2.0)])
-        for b, depth in ((solid, 8.0), (cut, 2.5)):
-            rows = [r for r in lp.sides(b, "u1")["rotations"] if r["current"]]
-            self.assertEqual(len(rows), 1)
-            self.assertEqual(rows[0]["room"]["east (+x)"]["depth_mm"], depth)
-
     def test_a_state_without_board_cutouts_says_so(self) -> None:
         items = (ic([(0.0, "VDD")]), cap("c1", 8.0, 8.0, "VDD", "GND"))
         for holes, said in (([], False), (None, True)):

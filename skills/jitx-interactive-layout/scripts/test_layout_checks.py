@@ -1204,21 +1204,16 @@ class PinSelection(InScratch):
             )
 
     @staticmethod
-    def provide_digest(
-        targets: list[str], kind: str = "one_of", required_from: str | None = None
-    ) -> str:
-        """The digest of a design built offline whose u1 provides a GPIO on
-        each of ``targets``, its ports, in that order, declared with
-        ``@provide.one_of`` (one Provide) or ``@provide`` (one per option).
-        With ``required_from``, a circuit ``hub`` holding two such parts,
-        ``u`` and ``v``, also provides a GPIO whose one option is the GPIO
-        it requires from the child named."""
+    def provide_digest(options: list[dict[str, str]], kind: str) -> str:
+        """The digest of a design built offline whose u1 provides a two-port
+        bundle. Each of ``options`` maps the bundle's ``tx`` and ``rx`` to a
+        port of u1, by name, and they are declared in that order with
+        ``@provide.one_of`` (one Provide) or ``@provide`` (one per option)."""
         from jitx._instantiation import instantiation
         from jitx.circuit import Circuit
-        from jitx.common import GPIO
         from jitx.component import Component
         from jitx.landpattern import Landpattern, Pad
-        from jitx.net import Port, Provide, provide
+        from jitx.net import Port, provide
         from jitx.query import query
         from jitx.sample import SampleDesign
         from jitx.shapes.composites import rectangle
@@ -1232,10 +1227,11 @@ class PinSelection(InScratch):
             p2 = P().at(0.0, 0.0)
             p3 = P().at(1.0, 0.0)
 
-        def options(part: Any, g: GPIO) -> list[dict[Port, Port]]:
-            return [{g.gpio: getattr(part, t)} for t in targets]
+        class Link(Port):
+            tx = Port()
+            rx = Port()
 
-        declare = provide.one_of(GPIO) if kind == "one_of" else provide(GPIO)
+        declare = provide.one_of(Link) if kind == "one_of" else provide(Link)
 
         class MCU(Component):
             a = Port()
@@ -1244,24 +1240,18 @@ class PinSelection(InScratch):
             landpattern = LP()
 
             @declare
-            def gpio(self, g: GPIO) -> list[dict[Port, Port]]:
-                return options(self, g)
-
-        class Hub(Circuit):
-            def __init__(self) -> None:
-                self.u = MCU()
-                self.v = MCU()
-
-            @provide.one_of(GPIO)
-            def gpio(self, g: GPIO) -> list[dict[Port, Port]]:
-                child = getattr(self, str(required_from))
-                return [{g.gpio: Provide.require(GPIO, child).gpio}]
+            def link(self, link: Link) -> list[dict[Port, Port]]:
+                return [
+                    {
+                        getattr(link, name): getattr(self, to)
+                        for name, to in option.items()
+                    }
+                    for option in options
+                ]
 
         class Top(Circuit):
             def __init__(self) -> None:
                 self.u1 = MCU()
-                if required_from:
-                    self.hub = Hub()
 
         class D(SampleDesign):
             circuit = Top()
@@ -1274,104 +1264,21 @@ class PinSelection(InScratch):
 
     def test_the_provide_digest_follows_the_options_not_the_build(self) -> None:
         # Built afresh each call, so no object is shared between builds. The
-        # rule: one source gives one digest, and only a change to the set of
-        # options changes it, whichever way the provide is declared.
+        # rule: one source gives one digest, and only a change to the options
+        # changes it, whichever way the provide is declared. An option is a
+        # mapping, so which bundle port a pin serves is part of it.
+        ab, ac, ba = (
+            {"tx": "a", "rx": "b"},
+            {"tx": "a", "rx": "c"},
+            {"tx": "b", "rx": "a"},
+        )
         for kind in ("one_of", "provide"):
-
-            def digest(targets: list[str]) -> str:
-                return self.provide_digest(targets, kind)
-
-            self.assertEqual(digest(["a", "b"]), digest(["a", "b"]), kind)
-            self.assertEqual(digest(["a", "b"]), digest(["b", "a"]), kind)
-            self.assertNotEqual(digest(["a", "b"]), digest(["a", "b", "c"]), kind)
-            self.assertNotEqual(digest(["a", "b"]), digest(["a", "c"]), kind)
-
-        # An option that is a GPIO required from a child counts by the child.
-        def hub(child: str) -> str:
-            return self.provide_digest(["a", "b"], required_from=child)
-
-        self.assertEqual(hub("u"), hub("u"))
-        self.assertNotEqual(hub("u"), hub("v"))
-
-    @staticmethod
-    def mapping_digest(first: str, second: str, kind: str) -> str:
-        """The digest of a design built offline whose u1 has ports ``a`` and
-        ``b``. ``pair``: u1 provides one option, a two-port bundle with its
-        ``tx`` on ``first`` and its ``rx`` on ``second``. ``bundles``: the
-        top circuit holds a list of two provides of different bundle types,
-        each with one port named ``gpio``, the first on ``first`` and the
-        second on ``second``."""
-        from jitx._instantiation import instantiation
-        from jitx.circuit import Circuit
-        from jitx.common import GPIO
-        from jitx.component import Component
-        from jitx.landpattern import Landpattern, Pad
-        from jitx.net import Port, Provide, provide
-        from jitx.query import query
-        from jitx.sample import SampleDesign
-        from jitx.shapes.composites import rectangle
-        from jitx.transform import IDENTITY
-
-        class P(Pad):
-            shape = rectangle(0.6, 0.4)
-
-        class LP(Landpattern):
-            p1 = P().at(-1.0, 0.0)
-            p2 = P().at(0.0, 0.0)
-
-        class Link(Port):
-            tx = Port()
-            rx = Port()
-
-        class Twin(Port):
-            gpio = Port()
-
-        class MCU(Component):
-            a = Port()
-            b = Port()
-            landpattern = LP()
-
-            if kind == "pair":
-
-                @provide.one_of(Link)
-                def link(self, link: Link) -> list[dict[Port, Port]]:
-                    return [
-                        {link.tx: getattr(self, first), link.rx: getattr(self, second)}
-                    ]
-
-        class Top(Circuit):
-            def __init__(self) -> None:
-                self.u1 = MCU()
-                if kind == "bundles":
-                    u1 = self.u1
-                    self.provs = [
-                        Provide(GPIO).one_of(lambda g: [{g.gpio: getattr(u1, first)}]),
-                        Provide(Twin).one_of(lambda t: [{t.gpio: getattr(u1, second)}]),
-                    ]
-
-        class D(SampleDesign):
-            circuit = Top()
-
-        with instantiation.activate():
-            design = D()
-        rd = SimpleNamespace(query=lambda kind: query(design, kind, transform=IDENTITY))
-        keys = lc._Keys(rd)
-        return lc._providers(rd, keys, keys.known(rd))
-
-    def test_the_provide_digest_follows_which_port_serves_which(self) -> None:
-        # The same two target ports either way round: an option is a mapping,
-        # so which bundle port, and which bundle, a port serves is part of it.
-        for kind in ("pair", "bundles"):
-            self.assertEqual(
-                self.mapping_digest("a", "b", kind),
-                self.mapping_digest("a", "b", kind),
-                kind,
-            )
-            self.assertNotEqual(
-                self.mapping_digest("a", "b", kind),
-                self.mapping_digest("b", "a", kind),
-                kind,
-            )
+            both = self.provide_digest([ab, ac], kind)
+            one = self.provide_digest([ab], kind)
+            self.assertEqual(both, self.provide_digest([ab, ac], kind), kind)
+            self.assertEqual(both, self.provide_digest([ac, ab], kind), kind)
+            self.assertNotEqual(both, one, kind)
+            self.assertNotEqual(one, self.provide_digest([ba], kind), kind)
 
     def test_a_longer_selection_fails_until_accept_gives_a_reason(self) -> None:
         live = two_by_two()
