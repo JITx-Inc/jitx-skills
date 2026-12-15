@@ -44,7 +44,7 @@ pip install "eseries>=1.2.1,<2"   # jitxexamples imports it; the lines above don
 jitx --version
 ```
 
-`jitx` brings the framework and CLI but no `jitxlib`: `jitxlib-standard` gives `jitxlib.landpatterns`, `.symbols`, `.protocols`, `.bundles`, `.via_structures` and `.physics`; `jitxlib-parts` the `Resistor`/`Capacitor`/`Inductor` queries; `jitxlib-jlcpcb`, only once the user chooses JLCPCB (`jitx-jlcpcb`), its substrates and parts. `jitxexamples` holds the worked patterns, example components and example parts CSV the other skills point at; `--no-deps` keeps its own pins off the project's packages. pip may then report that `jitxexamples` requires a `jitxlib-jlcpcb` that is not installed: expected, so install nothing for it. It is a project dependency only when the design imports it (`jitx-layout-constraints`).
+`jitx` brings the framework and CLI but no `jitxlib`: `jitxlib-standard` gives `jitxlib.landpatterns`, `.symbols`, `.protocols`, `.bundles`, `.via_structures` and `.physics`; `jitxlib-parts` the `Resistor`/`Capacitor`/`Inductor` queries; `jitxlib-jlcpcb`, only once the user chooses JLCPCB (`jitx-jlcpcb`), its substrates and parts. `jitxexamples` holds the worked patterns, example components and example parts CSV the other skills point at; `--no-deps` keeps its own pins off the project's packages. pip may then report that `jitxexamples` requires a `jitxlib-jlcpcb` that is not installed: expected, so install nothing for it. It is a project dependency only when the design imports it (`jitx-layout-constraints`); listed there, it installs `jitxlib-jlcpcb`, whose parts chain answers the queries of a project that names none (Step 2).
 
 If the assertion fails, recreate `.venv` with Python 3.12 or newer.
 

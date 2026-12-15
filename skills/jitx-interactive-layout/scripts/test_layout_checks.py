@@ -1049,7 +1049,7 @@ class PinEnds(InScratch):
                 self.assertIn(reason, note, row)
                 self.assertIn("rerun -f pin_ends", note, row)
         # A group gone from the config is dropped from the file.
-        live.read({"other": {"starts": ["s2"], "ends": E12}})
+        two_by_two().read({"other": {"starts": ["s2"], "ends": E12}})
         self.assertEqual(list(saved()), ["other"])
 
     def test_a_reading_that_is_not_complete_is_saved_when_none_was(self) -> None:
@@ -1235,22 +1235,17 @@ class PinSelection(InScratch):
         def options(part: Any, g: GPIO) -> list[dict[Port, Port]]:
             return [{g.gpio: getattr(part, t)} for t in targets]
 
+        declare = provide.one_of(GPIO) if kind == "one_of" else provide(GPIO)
+
         class MCU(Component):
             a = Port()
             b = Port()
             c = Port()
             landpattern = LP()
 
-            if kind == "one_of":
-
-                @provide.one_of(GPIO)
-                def gpio(self, g: GPIO) -> list[dict[Port, Port]]:
-                    return options(self, g)
-            else:
-
-                @provide(GPIO)
-                def gpio(self, g: GPIO) -> list[dict[Port, Port]]:
-                    return options(self, g)
+            @declare
+            def gpio(self, g: GPIO) -> list[dict[Port, Port]]:
+                return options(self, g)
 
         class Hub(Circuit):
             def __init__(self) -> None:
