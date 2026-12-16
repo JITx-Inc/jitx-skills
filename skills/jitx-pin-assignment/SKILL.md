@@ -129,7 +129,7 @@ def provide_i2c(self, i2c: I2C) -> list[dict[Port, Port]]:
     return [{i2c.sda: sda.p, i2c.scl: scl.p}]
 ```
 
-Concept: [I2C Example](https://docs.jitx.com/en/latest/essentials/design/pin_assignment.html#i2c-example). Worked pattern: `jitxexamples.components.mcus.raspberry_pi_RP2040` (I2C, SPI and UART composed from per-signal `one_of` pin lists).
+Concept: [I2C Example](https://docs.jitx.com/en/latest/essentials/design/pin_assignment.html#combining-the-signals-into-i2c). Worked pattern: `jitxexamples.components.mcus.raspberry_pi_RP2040` (I2C, SPI and UART composed from per-signal `one_of` pin lists).
 
 ## DiffPair P/N Polarity Swapping
 

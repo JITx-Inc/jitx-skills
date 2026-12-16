@@ -74,7 +74,7 @@ from typing import Any
 Key = tuple[str, str, str]
 """An entry's lock key: (query digest, chain label, lock_scope)."""
 
-CHECKED_ON = "2.0.0"
+CHECKED_ON = "2.1.0"
 
 
 class Refusal(Exception):

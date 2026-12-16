@@ -1,0 +1,11 @@
+// Routing fixtures for jitx-bug-report: should-trigger / should-not-trigger phrasings.
+// Positives ask to report or request something of JITX, or name a support bundle,
+// or describe a product failure no skill explains. Negatives are near-misses whose
+// failure a sibling skill explains: a build error, a blocked route.
+{"intent": "report this bug to JITX", "expected_skill": "jitx-bug-report"}
+{"intent": "file a ticket with JITX about the session hanging", "expected_skill": "jitx-bug-report"}
+{"intent": "request a feature: let update_control set the polarity instead of swapping it", "expected_skill": "jitx-bug-report"}
+{"intent": "send JITX support a diagnostics bundle of this project", "expected_skill": "jitx-bug-report"}
+{"intent": "jitx design session crashes with a traceback inside jitx every time I open this design, after a rebuild and a runtime restart", "expected_skill": "jitx-bug-report", "ambiguous_with": ["jitx-interactive-layout"]}
+{"intent": "my jitx find says import failed, ModuleNotFoundError", "expected_skill": "jitx"}
+{"intent": "my rd.layout.via request came back blocked, find a free spot and move it", "expected_skill": "jitx-interactive-layout"}

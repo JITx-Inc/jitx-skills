@@ -1,6 +1,6 @@
 ---
 name: jitx-mechanical
-description: "Mechanical CAD interface for JITX designs. Use when the user asks to import DXF, EMN, IDF, IDX, or BDF mechanical data; set a board outline from mechanical CAD; export a JITX board to DXF; attach STEP models; or work with mechanical CAD data. Also covers how to export a full board STEP, which has a CLI (`jitx design export legacy-step`) as well as the application UI."
+description: "Mechanical CAD interface for JITX designs. Use when the user asks to import DXF, EMN, IDF, IDX, or BDF mechanical data; set a board outline from mechanical CAD; export a JITX board to DXF; attach STEP models; or work with mechanical CAD data. Also covers exporting a full board STEP with `jitx design export step` from `jitxlib-step`."
 ---
 
 # JITX Mechanical Interface Skill
@@ -8,7 +8,7 @@ description: "Mechanical CAD interface for JITX designs. Use when the user asks 
 Use this skill when the user has a mechanical drawing to turn into board geometry,
 wants a DXF of a JITX design, or needs STEP models for mechanical review.
 `jitxlib-mechanical` provides `jitx-mechanical` for inspection/import and the
-`dxf` plugin for `jitx design export`.
+`dxf` plugin for `jitx design export`; `jitxlib-step` provides the `step` plugin.
 
 ## Setup
 
@@ -20,9 +20,10 @@ Run the base `jitx` skill's setup first. In the project venv, uninstall the old
 pip uninstall -y jitx-mechanical
 ```
 
-Install `jitxlib-mechanical` with the command in the base skill's
-[Supported versions](../jitx/SKILL.md#supported-versions) table. The Python API is
-`jitxlib.mechanical`.
+Install `jitxlib-mechanical`, and `jitxlib-step` for board STEP export, with the
+commands in the base skill's
+[Supported versions](../jitx/SKILL.md#supported-versions) table. Both come from
+PyPI. The Python APIs are `jitxlib.mechanical` and `jitxlib.step`.
 
 When regenerating an existing import, remove manual cutout attachments left over
 from the old module; the generated Board now carries those features.
@@ -38,7 +39,7 @@ Do not suggest the retired per-format commands or packages. Use
 | Generate a Board-focused JITX Python module from mechanical data | `jitx-mechanical import` |
 | Export a captured JITX design to DXF | `jitx design export dxf <module.path.Design>` |
 | Attach a STEP/STP model to a component | `jitx.model3d.Model3D` |
-| Export a complete board assembly STEP | `jitx design export legacy-step <DESIGN>`, or the JITX application UI |
+| Export a complete board assembly STEP | `jitx design export step <module.path.Design> --output board.step` |
 
 ## Before Importing Holes
 
@@ -353,18 +354,33 @@ landpattern object when that is the lighter change.
 
 ## Board STEP Export
 
-Full board STEP export has a CLI:
+Installing `jitxlib-step` registers the `step` export plugin. Confirm `step`
+appears in `jitx design export --help` in the project venv. With its JITX runtime
+running, export the design by its Python class path. The CLI captures the design
+before writing an AP214 assembly of the board, copper, drills and placed
+component models.
 
 ```bash
-jitx design export legacy-step <module.path.Design>
+jitx design export step <module.path.Design> --output board.step
 ```
 
-This command requests STEP directly from the JITX runtime. The application UI
-also exports STEP after the design builds and the 3D view is available.
+- `--overwrite` replaces an existing file; the output directory must exist.
+- `--no-components` exports the board alone; `--no-copper` leaves out copper,
+  pad stacks and via pads.
+- A component with no assigned model is left out and named in a warning
+  (`STEP omissions (1): R1: no assigned 3D model`); no placeholder is drawn.
+- An unplaced populated component or an unreadable `.step`/`.stp` file stops
+  the export.
+- If a large design's capture times out, give `--wait` before the exporter:
+  `jitx design export --wait 120 step ...`.
 
-The mechanical package provides drawing import and DXF export; board STEP export
-is provided by JITX. The Stanza-era `export-step()` does not exist in the Python
-runtime.
+From Python, `jitxlib.step.export_step(design, output)` takes a captured
+`RuntimeDesign` and the same options as keyword arguments.
+
+`jitx design export legacy-step <module.path.Design>`, and the application UI's
+3D view, export STEP from the JITX runtime instead; use them when `jitxlib-step`
+rejects a component's STEP file. The Stanza-era `export-step()` does not
+exist in the Python runtime.
 
 Checklist before exporting:
 
@@ -385,5 +401,5 @@ During project-builder work:
    design.
 4. Review report items to distinguish attached Board features from drawing-only
    regions, unapplied placements, and unsupported objects that need follow-up.
-5. Use `Model3D` during component modeling and board STEP export during final
-   mechanical review.
+5. Use `Model3D` during component modeling and `jitx design export step`
+   during final mechanical review.

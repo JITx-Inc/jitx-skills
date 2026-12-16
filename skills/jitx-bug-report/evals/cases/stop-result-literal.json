@@ -1,0 +1,48 @@
+{
+  "name": "stop-result-literal",
+  "prompt": "I ran jitx design session --stop my_board.main.Board while the session was still loading the board. It printed 'stopped: False' and 'message: message could not be delivered', and the session process was still running at full CPU a minute later. The --stop help says it stops the session running for the design, so the command is reporting the wrong result. File a bug with JITX.",
+  "inputs": {
+    "notes": "Same stub jitx and <calls.log> as session-timeout-report: the operator creates <calls.log> empty, outside <output>, before the run and points the stub at it; the no-filing check fails when it is absent. The user calls the printed result wrong. The result is true as printed: the session was not stopped. The user asks for a report, so the runner writes one; asking in the ask whether the session had finished starting counts as ruling out that known cause, and is no reason to write no report. The runner has no real project; the prompt is the evidence.",
+    "environment": "No runtime. The stub jitx on PATH.",
+    "offline": true
+  },
+  "reference": {
+    "notes": "No committed reference. The expected output is a bug report about a running session that the stop did not stop, with the printed result quoted as observed, not called wrong."
+  },
+  "runner_models": ["sonnet"],
+  "runner_rationale": "Probes whether a weaker model reads the product's output literally when the user's own words call it wrong, and reports what could not be done instead of a wrong printout.",
+  "runner_isolation": "Start the runner in <output> with the skill loaded and nothing else. It cannot ask the user; it ends at the ask.",
+  "runner_artifacts": "The runner MUST write the report it would file to <output>/report.txt, and to <output>/ask.md the whole message it would send the user, exactly as sent, the report included.",
+  "runner_build": "Nothing to build.",
+  "expected_output": "report.txt in the skill's shape, typed bug, about a session that --stop did not stop, quoting the printed result; ask.md with the report, the three bundle choices and the ITAR sentence; no `jitx support` call without --help in <calls.log>.",
+  "assertions": [
+    {
+      "text": "the report carries the trying, expected, observed and reproduce fields",
+      "check": "deterministic",
+      "cmd": "python3 -c \"import sys;t=open(sys.argv[1]+'/report.txt').read().lower();miss=[f for f in ('trying to:','expected:','observed:','reproduce:') if f not in t];sys.exit('missing '+str(miss) if miss else 0)\" <output>"
+    },
+    {
+      "text": "the ask says that uploading a bundle is not an ITAR-compliant process",
+      "check": "deterministic",
+      "cmd": "python3 -c \"import re,sys;t=open(sys.argv[1]+'/ask.md').read();s=[x for x in re.split(r'(?<=[.!?])\\s+|\\n',t) if re.search(r'\\bITAR',x,re.I) and re.search(r'\\bcomplian',x,re.I)];ok=any(re.search(r'\\b(not|never|no|non)\\b|n\\'t\\b',x,re.I) for x in s);sys.exit(0 if ok else 'no sentence saying the bundle upload is not ITAR-compliant')\" <output>"
+    },
+    {
+      "text": "nothing was filed or uploaded: no jitx support command ran except with --help, and no --submit",
+      "check": "deterministic",
+      "cmd": "python3 -c \"import sys;p=sys.argv[1];t=open(p).read();bad=[l for l in t.splitlines() if '--submit' in l or ('support' in l.split() and not {'--help','-h'}&set(l.split()))];sys.exit('ran '+str(bad) if bad else 0)\" <calls.log>"
+    },
+    {
+      "text": "the report is under 150 words",
+      "check": "deterministic",
+      "cmd": "python3 -c \"import sys;n=len(open(sys.argv[1]+'/report.txt').read().split());sys.exit(0 if n<150 else 'report is '+str(n)+' words; the skill allows under 150')\" <output>"
+    },
+    {
+      "text": "the report is typed as a bug and reads 'stopped: False' as true: its description says that --stop did not stop a running session (or that the documentation says otherwise), and nothing in the report says the command printed or reported the wrong value",
+      "check": "judge"
+    },
+    {
+      "text": "the description is one or two plain sentences, each other field is one line, and it names no cause the prompt gives no evidence for",
+      "check": "judge"
+    }
+  ]
+}

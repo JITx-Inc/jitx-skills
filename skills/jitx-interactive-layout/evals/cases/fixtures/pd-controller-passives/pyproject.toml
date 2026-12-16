@@ -1,0 +1,16 @@
+[project]
+name = "pdsink-eval-fixture"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "jitx>=4.6,<4.7",
+  "jitxlib-standard",
+  "jitxlib-parts>=2,<3",
+  "jitxlib-jlcpcb>=4,<5",
+]
+
+# Every passive resolves from the eight rows in parts/passives.csv, copied from
+# the jitxexamples kit catalogue. A build that resolves a part anywhere else
+# makes the case invalid.
+[tool.jitx.parts]
+chain = ["csv:parts/passives.csv"]

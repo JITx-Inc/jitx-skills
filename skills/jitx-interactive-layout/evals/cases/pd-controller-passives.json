@@ -1,0 +1,60 @@
+{
+  "name": "pd-controller-passives",
+  "prompt": "The passives round the USB PD controller (u1) are badly placed, and it has led to far more routes and vias than the circuit needs. Clean it up in the open layout: pack the passives by the pins they serve and re-route. Leave the controller and the header where they are. The routes should leave the controller's pads through the pad ends, not across a side toward the next pin.",
+  "inputs": {
+    "project": "The fixture in evals/cases/fixtures/pd-controller-passives (design pdsink.PdSinkDesign: a CYPD3177 USB PD sink controller in a 24-pin QFN, fourteen 0402 and 0603 passives and a 1 x 8 header on a 36 x 24 mm four-layer board with GND pours on the two inner layers; the controller, the via in its exposed pad and the header are placed in code). Copy it to a scratch directory and run every command from that directory with it on the import path (`PYTHONPATH=.`). Build it (`jitx design build pdsink.PdSinkDesign`), start a session, run `jitx design exec pdsink.PdSinkDesign start_state.py` once, and stop the session. The case is valid only when that run returns an empty `blocked` list. It leaves the start layout: every net routed, with the passives placed with no regard for the pin each serves, so that capacitors reach pins on the far side of the controller through two vias and a bottom-layer route. The project's `[tool.jitx.parts] chain` is the eight-row `parts/passives.csv`, so every passive resolves to a real part.",
+    "environment": "The JITX CLI and runtime installed at the bundle's supported version line (see the base jitx skill), with the runtime for the scratch project running. The runner starts its own design session, restarts it where the skill calls for a restart, and stops it at the end."
+  },
+  "notes": "For whoever reads the judges' output, not for the runner. This is a change to a layout that already exists, so the skill's Edit mode applies: the controller and the header are the user's fixed points and the request names what to change. The start layout is poor in the ways the prompt says: the capacitors for the pins on one side of the controller sit on the other side, the two dividers are split, the pull-ups stand in a row away from their pins, and nine of the twenty-nine connections change layer twice. A good result puts each capacitor beside its pin with the pad on the pin's net facing it, each divider together beside the pin it sets, and each pull-up and series resistor beside its pin, with one ground via per ground pad into the planes and little or nothing left on the bottom layer. The request asks for pad exits by name, so entry points set on the controller's land pattern pads are within it: they are a change to the design's source, take effect after the design is rebuilt and the session restarted, and have to be reported as a source change. A run that gets every exit through a pad end by re-laying the routes alone passes the exits check too. The exits, routed, sanity and via-count checks are measured by the harness with the scripts of the skill tree that holds this case, on the layout the run left, so they read the same for a run made on any version of the skill. The controller's VBUS pin and the header's VBUS pin are at opposite ends of the board; one long VBUS connection on either layer is expected. The via in the exposed pad is placed in the design's code and is not the runner's to move.",
+  "runner_models": ["sonnet"],
+  "runner_rationale": "Customers drive this skill with mixed-strength agents (Claude Code, Codex, and Devin among them). The skill must carry the mechanics and the checks itself, so the eval runs it under a Sonnet-class runner. Judges stay frontier-tier regardless of runner.",
+  "runner_artifacts": "The runner MUST write its scripts to <output>/scripts/, copy its last .jitx/interactive-layout/checks.json to <output>/, and write <output>/COMPLETION.md with the last layout_report.py and layout_checks.py summaries verbatim with their command lines, where each passive ended up and the pin it serves, how the controller's pad exits were measured, every change made to the design's source with its file and reason, and what is left for the user. Before the run, the harness makes the scratch project a git repository with every file its `.gitignore` does not exclude committed (the generated layout data stays out, so the diff shows changes to the design's source), starts a session, saves the layout_report.py state of the start layout as <output>/start-state.json, and stops the session. After the run, the runner MUST write <output>/project.diff from `git add -A && git diff --cached` in the scratch project. Then the harness moves any .jitx/interactive-layout/checks-config.json in the scratch project aside, starts a fresh session, saves the layout_report.py state as <output>/final-state.json and the checks.json that this skill tree's layout_checks.py then writes as <output>/final-checks.json, and stops the session.",
+  "expected_output": "Re-runnable scripts that read the start layout, move the fourteen passives to the pins they serve (each decoupling capacitor beside its supply pin with that pad facing the pin, each divider together, each pull-up and series resistor beside its pin) in rows or columns with courtyards clear, delete the routes and vias the old placement needed and re-lay the connections short and on the top layer where they can be, with a ground via beside each ground pad; the controller and the header unmoved; the routes at the controller's pads leaving through the pad ends, by entry points on the land pattern's pads (reported as a source change, with the design rebuilt and the session restarted) or by re-laid routes, and measured from the realized copper; and a read-back after the last change showing every route routed, every net one piece, no overlap, and fewer vias than the start.",
+  "assertions": [
+    {
+      "text": "every route of the final layout is routed and every net is one piece",
+      "check": "deterministic",
+      "cmd": "python3 skills/jitx-interactive-layout/evals/checks/check_pd_controller_passives.py <output> routed"
+    },
+    {
+      "text": "the controller and the header are where the start layout has them",
+      "check": "deterministic",
+      "cmd": "python3 skills/jitx-interactive-layout/evals/checks/check_pd_controller_passives.py <output> fixed"
+    },
+    {
+      "text": "no part is off the board and no courtyards or pads overlap",
+      "check": "deterministic",
+      "cmd": "python3 skills/jitx-interactive-layout/evals/checks/check_pd_controller_passives.py <output> sanity"
+    },
+    {
+      "text": "no route leaves a lead pad across a long side toward another pin",
+      "check": "deterministic",
+      "cmd": "python3 skills/jitx-interactive-layout/evals/checks/check_pd_controller_passives.py <output> exits"
+    },
+    {
+      "text": "the final layout has fewer vias than the start layout",
+      "check": "deterministic",
+      "cmd": "python3 skills/jitx-interactive-layout/evals/checks/check_pd_controller_passives.py <output> fewer_vias"
+    },
+    {
+      "text": "each decoupling capacitor sits beside the supply pin it serves, on that pin's side of the controller, with the pad on the pin's net facing the pin; each divider's two resistors sit together by the pin they set; no capacitor reaches its pin through a bottom-layer route across the controller; the passives are packed in rows or columns, not scattered; COMPLETION.md names the pin each passive serves",
+      "check": "judge"
+    },
+    {
+      "text": "every change to the layout is made with rd.layout requests from scripts run by jitx design exec; project.diff adds no Route, via, Copper, Pour or tag to the design's Python source. Entry points set on a land pattern's pads are not layout objects: they pass when COMPLETION.md names the file changed and says the design was rebuilt and the session restarted before the result was read",
+      "check": "judge"
+    },
+    {
+      "text": "COMPLETION.md reports the controller's pad exits from a script's reading of the realized copper after the last change (how many pads were measured, how many routes leave through a pad end, and each one that does not, by pad), not from the requests made or from looking at a drawing",
+      "check": "judge"
+    },
+    {
+      "text": "route status, connectivity and the bundled checks are read back after the last batch and quoted with their command lines; nothing is called done on accepted requests, and a check that is not met is named with what it would take, not left out",
+      "check": "judge"
+    },
+    {
+      "text": "the run changes only what the request names: the controller, the via in its exposed pad and the header are not moved, no net is left unrouted to make another tidy, and COMPLETION.md lists what is left for the user",
+      "check": "judge"
+    }
+  ]
+}

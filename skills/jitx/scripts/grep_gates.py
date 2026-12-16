@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # grep_gates.py — JITX skill grep-gate enforcement (cross-platform: bash + PowerShell)
 #
-# Runs the pattern set defined in jitx-project-builder/references/completion-blocks.md.
+# The patterns are defined in this file; jitx-project-builder/references/completion-blocks.md says what to do with each hit.
 # Reports hard-fail and review-required hits in the project's Python source.
 #
 # Pure stdlib (io/os/re/sys/tokenize), so one file runs from bash AND PowerShell on every OS, with
@@ -18,7 +18,7 @@
 #   1  — at least one hard-fail hit
 #   2  — usage or environment error (including an incomplete source scan)
 #
-# Output format mirrors completion-blocks.md "Grep gates" reporting:
+# Output format:
 #   ok    no hits: <label>
 #   HIT N <label>
 #       <file:line:match>
@@ -38,6 +38,7 @@ import os
 import re
 import sys
 import tokenize
+from collections.abc import Callable
 
 TOP_LEVEL_PATH = os.environ.get("TOP_LEVEL_PATH", "designs")
 
@@ -146,25 +147,33 @@ def report(label, hits, severity, quiet):
         review += count
 
 
+def is_top_level_module(path: str, src_dir: str) -> bool:
+    """Whether the file is the `main.py` at the top of the scanned tree, where a
+    single-design project keeps its top-level design: net symbols belong there
+    as they do under TOP_LEVEL_PATH. A `main.py` further down is a subcircuit's."""
+    return os.path.relpath(path, src_dir) == "main.py"
+
+
 def run_check(
-    label,
-    pattern,
-    exclude_top,
-    severity,
-    src_dir,
-    source_files,
-    quiet,
-    skip=None,
-):
+    label: str,
+    pattern: str,
+    exclude_top: bool,
+    severity: str,
+    src_dir: str,
+    source_files: dict[str, list[str]],
+    quiet: bool,
+    skip: Callable[[str, str], bool] | None = None,
+) -> None:
     hits = run_search(pattern, exclude_top, src_dir, source_files)
     if skip:
-        hits = [h for h in hits if not skip(h[0])]
+        hits = [h for h in hits if not skip(h[0], src_dir)]
     report(label, hits, severity, quiet)
 
 
-def is_si_definition_site(path):
+def is_si_definition_site(path: str, src_dir: str) -> bool:
     """Paths where an SI constructor call is a definition or a harness, not a
-    misplaced application.
+    misplaced application, read from the file's path below the scanned tree: a
+    directory above it says nothing about the file.
 
     The pattern below cannot tell `Constrain(...)` inside a SignalConstraint
     class from `Constrain(...)` misapplied inside an ordinary subcircuit, and a
@@ -172,12 +181,11 @@ def is_si_definition_site(path):
     Narrowing where it looks is the fix; dropping its severity would leave the
     rule enforced only by self-reported prose.
     """
-    norm = path.replace(os.sep, "/")
-    parts = norm.split("/")
+    parts = os.path.relpath(path, src_dir).split(os.sep)
     base = parts[-1]
     return (
         "constraints" in parts
-        or base == "main.py"
+        or is_top_level_module(path, src_dir)
         or base.startswith("test_")
         or base.endswith("_test.py")
         or "tests" in parts
@@ -303,7 +311,7 @@ def main():
         skip=is_si_definition_site,
     )
 
-    # Net symbols outside designs/
+    # Net symbols outside designs/ and the top-level main.py
     run_check(
         f"Net symbols (GroundSymbol/PowerSymbol) outside {TOP_LEVEL_PATH}/",
         r"\b(GroundSymbol|PowerSymbol)\s*\(",
@@ -312,6 +320,7 @@ def main():
         src_dir,
         source_files,
         quiet,
+        skip=is_top_level_module,
     )
 
     # setattr/getattr on self anywhere — JITX convention violation
@@ -329,8 +338,8 @@ def main():
         print()
         print("=== review-required patterns ===")
 
-    # Module-scope for-loops — anti-string-hacking theme 9. Module-import-time
-    # logic populating global tables is the named failure mode.
+    # Module-scope for-loops. Module-import-time logic populating global
+    # tables is the named failure mode.
     run_check(
         "Module-scope for-loop — review for module-import-time logic",
         r"^for\s+\w+\s+in\s+",
@@ -341,9 +350,9 @@ def main():
         quiet,
     )
 
-    # Pour(..., isolate=...) — legacy parameter, Pass 3 deprecates in favor of design_constraint with Tags
+    # Pour(..., isolate=...): legacy parameter; design_constraint with Tags replaces it
     run_check(
-        "Pour(..., isolate=...) — legacy parameter (see Pass 3 deprecation)",
+        "Pour(..., isolate=...) — legacy parameter",
         r"\bPour\s*\([^)]*\bisolate\s*=",
         False,
         "review",
@@ -375,7 +384,7 @@ def main():
         quiet,
     )
 
-    # Tag-like f-string construction — anti-string-hacking theme 1. f-strings
+    # Tag-like f-string construction. f-strings
     # starting with an uppercase letter and building names with a brace
     # substitution (f"TX_b{i}", f"L{n}_via") are the canonical failure mode.
     run_check(

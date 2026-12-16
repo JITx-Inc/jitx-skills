@@ -183,7 +183,7 @@ Example triggers:
 
 ### jitx-mechanical
 
-Mechanical CAD interface for JITX designs: use `jitxlib-mechanical` to inspect/import DXF and IDF text (.emn/.idf/.idx/.bdf), and export captured designs with `jitx design export dxf`. Attach STEP models and export a full board STEP with `jitx design export legacy-step` or the JITX application UI.
+Mechanical CAD interface for JITX designs: use `jitxlib-mechanical` to inspect/import DXF and IDF text (.emn/.idf/.idx/.bdf), and export captured designs with `jitx design export dxf`. Attach STEP models, and export a full board STEP with `jitx design export step` from `jitxlib-step`.
 
 Example triggers:
 
@@ -200,6 +200,16 @@ Example triggers:
 - "Create a 4-layer JLCPCB substrate"
 - "Use only JLCPCB basic parts for the passives"
 - "Make the JLCPCB order packet for this board"
+
+### jitx-bug-report
+
+Report a JITX bug or request a feature: a short report (type, description, what the user was trying, expected, observed, steps to reproduce, versions), shown to the user with the choice of a support bundle, and filed with `jitx support request` only on the user's answer.
+
+Example triggers:
+
+- "Report this to JITX"
+- "File a feature request for this"
+- "Send JITX a support bundle"
 
 ## Project Structure
 
@@ -221,9 +231,7 @@ jitx-skills/
 │   ├── jitx-project-builder/
 │   │   ├── SKILL.md
 │   │   ├── references/
-│   │   │   ├── domain-checklists.md  # Checklist index
-│   │   │   ├── domains/              # Focused checklist files
-│   │   │   └── net-classes.md        # Cross-domain net taxonomy
+│   │   │   └── domains/              # Focused checklist files
 │   │   └── scripts/                  # plan_status.py
 │   ├── jitx-component-modeler/
 │   ├── jitx-circuit-builder/
@@ -235,7 +243,8 @@ jitx-skills/
 │   ├── jitx-pin-assignment/
 │   ├── jitx-code-review/
 │   ├── jitx-mechanical/
-│   └── jitx-jlcpcb/
+│   ├── jitx-jlcpcb/
+│   └── jitx-bug-report/
 ├── scripts/
 │   └── validate_dual_plugin.py
 └── sample-project.md
@@ -244,7 +253,7 @@ jitx-skills/
 ## Requirements
 
 - A JITX Python project with `pyproject.toml` containing a JITX dependency
-- JITX 4.6 (`jitx>=4.6,<4.7`) and the JITX 4.6 runtime, with `jitxlib-standard` 4.6, `jitxlib-parts` 2.x, `jitxexamples` 2.1.x and, for JLCPCB boards, `jitxlib-jlcpcb` 4.x. This release targets JITX 4.6 only, as 1.8.1 did. Release 1.7.0 documents the JITX 4.2 API, and no release targets 4.4, so move a 4.4 project to 4.6 before using these skills. The released versions the skills were checked against are in the Supported versions table in `skills/jitx/SKILL.md`.
+- JITX 4.8 (`jitx>=4.8,<4.9`) and the JITX 4.8 runtime, with `jitxlib-standard` 4.8, `jitxlib-parts` 2.x, `jitxexamples` 2.3.x and, for JLCPCB boards, `jitxlib-jlcpcb` 4.x; for mechanical CAD, `jitxlib-mechanical` 0.3 and `jitxlib-step` 0.2, both from PyPI. This release targets JITX 4.8 only. Releases 2.0.0 and 1.8.1 target JITX 4.6, release 1.7.0 documents the JITX 4.2 API, and no release targets 4.4, so move an older project to 4.8 before using these skills. The released versions the skills were checked against are in the Supported versions table in `skills/jitx/SKILL.md`.
 - Python 3.12+
 - For datasheet processing: `pip install pymupdf`
 
@@ -299,12 +308,15 @@ cited by a truncated name instead of a link:
 python scripts/check_doc_links.py .
 ```
 
-Run the unit tests. The project tests in `skills/jitx/scripts/test_prune_lock.py` build a
-scratch JITX project, so they need `JITX_PYTHON` set to a Python with jitx 4.6 and
-jitxlib-parts 2; without it they are skipped, and with one that cannot import jitx they fail:
+Run the unit tests with a Python that has pytest, jitx 4.8 and jitxlib-parts 2, and set
+`JITX_PYTHON` to that same Python. The project tests in
+`skills/jitx/scripts/test_prune_lock.py` build a scratch JITX project with it: without
+`JITX_PYTHON` they are skipped, and with one that cannot import jitx they fail. The layout
+tests in `skills/jitx-interactive-layout/scripts` import jitx and shapely in the Python that
+runs pytest and are skipped when it lacks them; `-rs` lists every skipped test:
 
 ```bash
-JITX_PYTHON=/path/to/venv/bin/python python3 -m pytest -q
+JITX_PYTHON=/path/to/venv/bin/python /path/to/venv/bin/python -m pytest -q -rs
 ```
 
 Run Codex manifest validation with the Codex plugin-creator validator:

@@ -23,6 +23,7 @@ SKILLS = [
     "jitx-code-review",
     "jitx-mechanical",
     "jitx-jlcpcb",
+    "jitx-bug-report",
 ]
 NAME_RE = re.compile(r"^[a-z0-9-]+$")
 FRONTMATTER_RE = re.compile(r"^---\n(.*?)\n---", re.DOTALL)

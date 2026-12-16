@@ -39,43 +39,54 @@ refused call's signature with `help(jitx.run.layout.SyncLayout)`.
 
 Work around these and say where they affected the result.
 
-- No query for a route's possible ends. The capture's pin assignment is
-  often poor. Derive the eligible pads from the source's `provide`/`require`
-  and route to the ones you choose.
-- No query for constraints. Read rules, net classes, routing structures,
-  topologies and bounds from the source.
-- No tags. Route without the tag and list the route for the user to tag.
+- `route_ends`, `tag`, `untag`, `tags` and `constraints` are not in every
+  `jitx`: test `hasattr(rd.layout, "route_ends")`. Otherwise take pads
+  from `provide`/`require`, rules from the source, and list routes to tag.
 - Net labels lag a pin assignment change: after the assignment moves, the
   nets read from Python (`rd.nets`, a pad's or control point's net) can
-  still show the old assignment until a fresh capture. Check connectivity
-  after a re-solve from the copper and the pads you chose, or from a fresh
-  capture (restart the session), not from those labels.
+  still show the old assignment until a fresh capture (the checks'
+  `stale_labels`). After a re-solve, check connectivity from the copper
+  and your chosen pads, or after restarting, not from those labels.
 - One copy of a thing loaded at a time: a second load breaks the
   session's Python state. If `exec` starts failing unexplained, restart the
-  session.
-- A large batch can stall the session long enough that its connection
-  drops: a batch of a thousand or more deletes can do this, and every
-  `exec` after it fails with `message could not be delivered`. Send large work
-  in batches of tens of objects, deletes included, with a `sync` between.
-  To recover, stop the session (`jitx design session --stop`), confirm no
-  session process is left, then start one. Never
-  start a second session while one is alive, and never run two `exec`s at
-  once.
+  session. A failure that a restart and this skill do not explain:
+  `jitx-bug-report`.
+- A large batch can stall the session long enough that it loses its
+  connection to the runtime (Session, below): a batch of a thousand or
+  more deletes can do this. Send large work in batches of tens of
+  objects, deletes included, with a `sync` between.
 
 ## Session
 
 ```bash
 mkdir -p .jitx
 jitx design build my_pkg.main.MyDesign        # once, if exec reports the board outdated
-jitx design session my_pkg.main.MyDesign > .jitx/session.log 2>&1 &
+# One command line: the session in the background, its pid kept for a restart.
+jitx design session my_pkg.main.MyDesign > .jitx/my_pkg.main.MyDesign.log 2>&1 & echo $! > .jitx/my_pkg.main.MyDesign.pid
+jitx design session --ready my_pkg.main.MyDesign              # under a time limit; ready: True once scripts can run
 jitx design exec my_pkg.main.MyDesign scripts/place.py        # runs main(rd)
 jitx design exec my_pkg.main.MyDesign scripts/place.py -f fix # runs fix(rd)
 jitx design session --stop my_pkg.main.MyDesign
 ```
 
 - Needs `jitx runtime start --background`. One session per design.
-- `exec` fails with `message could not be delivered` until the session is
-  up: retry for a minute, then read `.jitx/session.log`.
+- With a user watching, have the board view open before the first batch,
+  so they can follow the layout: `jitx ui open --board --design <design> &`
+  (base `jitx` skill, Visualizers), unless you or the caller that
+  delegated the layout already opened one. Leave it open when you finish.
+- Wait for each new session with `--ready` before its first `exec`: sent
+  too early, an `exec` fails with `message could not be delivered`. Run
+  it under your command tool's time limit, sized to the load: seconds for
+  a small design, over two minutes for a large one such as a board with a
+  thousand-ball BGA. Its `--timeout` (default 30 s) limits only the wait
+  for a session to start listening; after that `--ready` waits for the
+  load, however long.
+  - `ready: False` (exit 1), or your limit passes: check the process
+    (`kill -0 <pid>`). Gone: the session ended, and `.jitx/<design>.log`
+    says why; fix that before starting another. Still running: it is
+    loading, and a restart only starts the load again. Run `--ready`
+    once more with a longer limit and `--timeout`; if that fails too,
+    end the session (restart, below) and report what its log shows.
 - Place the circuit before its parts. A component inside a circuit with
   no placement of its own (`.at(floating=True)`) has no frame for its
   position, and its placement is lost when the session restarts. Give
@@ -88,6 +99,51 @@ jitx design session --stop my_pkg.main.MyDesign
   report. The return value prints as JSON; keep it small.
 - `exec` does not put the script's folder on the import path; add it with
   `sys.path.insert`.
+- A session that stops answering loses its connection to the runtime: a
+  busy session looks the same as a stuck one. The script in flight fails
+  or its `exec` never returns, and every later `exec` fails with
+  `message could not be delivered`. The session answers from its event
+  loop, so a script keeps that loop free and leaves nothing behind:
+  - Write `def main(rd)`. `exec` runs a sync function in a worker thread
+    with a blocking `rd`, off the loop. An `async def main(rd)` runs on
+    the loop itself: call nothing in it that blocks, and await between
+    pieces of long computation (`await asyncio.sleep(0)`).
+  - The script's top level runs on the loop, before `main` is called:
+    keep it to imports and definitions.
+  - A script returns, and ends what it started: no thread, task or
+    subprocess left running, and no loop or wait without a limit
+    (`sync(timeout=...)`, a counted retry).
+  - Let no `StopIteration` leave `main`: write `next(it, None)`, not
+    `next(it)`. From a sync `main` the `exec` never returns and the
+    session answers nothing after it, `--stop` included: end it by its
+    pid (below).
+  - One `exec` at a time, and one session per design: never start a
+    second while one is alive. `exec` has no time limit of its own: run
+    each under one sized to the step (a script on a large design can
+    rightly run for minutes), with your command tool's timeout or
+    `timeout` where the shell has it. Ending an `exec` does not end its
+    script, which keeps changing the board: after ending one, restart
+    the session before you send another.
+  - A session can lose its connection with all of this kept: on a large
+    design the session's own handling of one request can hold the loop.
+    Restart, send the step in smaller requests, and if it still drops,
+    stop looking for the fault in your script: `jitx-bug-report`.
+- To restart a session, stop it and read the result as written.
+  `stopped: True` means a session took the request. `stopped: False`
+  means nothing was stopped: no session is running, or one that is still
+  starting or has lost its connection did not receive the request. Run
+  `--stop` under a time limit as well: it waits behind a script that is
+  still running, so end a `--stop` that passes its limit and treat it as
+  `stopped: False`. Then end the process you started and no other. Take
+  its pid from the design's own file, `.jitx/<design>.pid`, and run
+  `ps -o command= -p <pid>`. If it shows this design's
+  `jitx design session`, `kill <pid>` and start the new session only
+  once `kill -0 <pid>` fails. If it shows nothing, or another program,
+  that session has already ended. With no pid on file you cannot tell
+  that none is left: ask the user before starting another.
+  Never pick a session by name (`pgrep -f`, `pkill`): the pattern also
+  matches other designs' and other projects' sessions. A session you did
+  not start is the user's: ask before ending it.
 
 ## Requests
 
@@ -102,6 +158,8 @@ Board-absolute mm and degrees CCW; layer 0 is top, `-1` is bottom.
 | `pair_insertion((p, n), (x, y), rot, layer)`, `drop_pair_insertion`, `pair_point` | Diff-pair merge point and coupled continuation |
 | `region(Pour(ConvexHull([...], expand=), layer, rank=), net=)` | Pour, keepout, cutout |
 | `modify`, `update_via`, `update_control`, `update_region`, `delete` | Change or remove |
+| `route_ends(start)` | Pads `start` can route to; `[]` once routed |
+| `tag(objs, MyTag())`, `untag`, `tags(obj, layer)`; `constraints(ConstraintQuery(obj, layer, other=))` | Tags; rules; width, clearance in force |
 | `sync(timeout)` | Wait for routing and checks to settle |
 
 - Endpoints: a pad, a single-pad port, a via, a control point.
@@ -121,15 +179,21 @@ blocked, and later copper can push earlier routes into blocked.
 jitx design exec my_pkg.main.MyDesign <skill>/scripts/layout_report.py              # state.json
 jitx design exec my_pkg.main.MyDesign <skill>/scripts/layout_report.py -f issues_all
 jitx design exec my_pkg.main.MyDesign <skill>/scripts/layout_checks.py              # checks.json
+jitx design exec my_pkg.main.MyDesign <skill>/scripts/layout_checks.py -f pin_ends
+jitx design exec my_pkg.main.MyDesign <skill>/scripts/layout_checks.py -f pair_sides
+python <skill>/scripts/layout_placement.py audit   # no session: placement from state.json
 ```
 
 | Read | Tells you |
 |---|---|
-| report summary | ideal and unplaced parts, courtyard overlaps, parts off the board, blocked routes, split, empty and `fill_unknown` pours (sync and rerun), issue counts, tightest skew and loss margins; a pending category means rerun |
+| report summary | ideal and unplaced parts, overlapping parts, parts off the board, blocked routes, split, empty and `fill_unknown` pours (sync and rerun), issue counts, tightest skew and loss margins; a pending category means rerun |
 | report `changed` | what moved, appeared or went away since the previous report, the user's editor changes included |
 | `connectivity` | nets whose pads are not all joined by routes, vias and pour fills; `rd.issues()` does not report an unrouted plain net |
 | `vias` | per pad-to-pad connection, its vias: one its ends did not need (`redundant`), or one farther than `via_reach_mm` from the end it serves (`far_from_end`); every via joined on fewer than two layers (`dangling`), and every via in a pad whose definition does not allow it (`via_in_pad`) |
-| `sanity` | parts past the board edge (except those named in `overhang`), courtyard overlaps, vias outside the board |
+| `sanity` | parts past the board edge (except those named in `overhang`), overlapping parts, vias outside the board |
+| `pin_selection` | routed pins against the least-total selection |
+| `pad_exits` | lead-pad routes leaving across a long side toward a neighbour (`references/general-pnr.md`, Pad exits) |
+| `pair_sides` (`-f pair_sides`) | each pair insertion's sides from its legs' copper: `sides_right`, `swapped`, `legs_missing`, `undetermined` (with a reason); the insertion's position and its legs' ends (`references/api.md`, Differential pairs, for what to do) |
 | `circuitousness`, `loops`, `decap_vias`, `power`, `power_paths` | placement and routing quality (`references/general-pnr.md`) |
 | `issues_all` | every constraint result with its margin; SI passes or fails here, never on your own estimates (`references/si-pnr.md`) |
 
@@ -139,24 +203,27 @@ and run it every batch.
 
 ## Build
 
-1. Read the constraints from the source. Write down what you plan against
-   (widths, clearances, power nets, `ShortTrace` pairs, routing structures,
-   bounds, vias, stackup), each with its source file. If the constraints a
-   task needs are missing, hand off to `jitx-layout-constraints` or
+1. Write down what you plan against, each with its source: widths,
+   clearances, routing structures, `ShortTrace` pairs, topologies, bounds,
+   vias, stackup, power nets. With `constraints`, check it against
+   the width and clearance in force on each class's first requested route
+   (blocked or not). If the constraints a task needs are missing, hand
+   off to `jitx-layout-constraints` or
    `jitx-interconnect-constraints`. `ideal_parts` in the report: tell the
    user and place around them only if they agree. A plane pour the stackup
    leaves open is the user's call; if you cannot ask, add one and say so.
 2. Floorplan by blocks, connectors on their edges facing out
    (`general-pnr.md`, Floorplan by blocks). Place each block's circuit at
    its region's origin (Session, above).
-3. Via plan: every connection's layer and its 0, 1 or 2 vias, each at
-   the end pad it serves (`general-pnr.md`, Via plan). For an interface
+3. Via plan: each non-pool connection's layer and its 0, 1 or 2 vias,
+   each at the end pad it serves (`general-pnr.md`, Via plan). For an interface
    under SI constraints, one pin assignment for the whole interface first
    (`si-pnr.md`).
-4. Block by block: place, route its tight connections and plane vias, then
-   its pours and local routes; check the block (`scope` in the checks
-   config) before the next.
-5. Between blocks, then the bulk, to the via plan.
+4. Block by block: place; once a pool's ends are placed, select its pins
+   (`general-pnr.md`) and plan its vias, before routing any of it; route
+   tight connections and plane vias, then pours and local routes; check
+   the block (`scope` in the checks config) before the next.
+5. Placement review, then between blocks, then bulk (`general-pnr.md`, Routing).
 6. Sanity pass, below.
 
 ## Edit
@@ -164,8 +231,10 @@ and run it every batch.
 The user's changes are the brief. Treat everything they placed, moved,
 routed or deleted as fixed unless they ask otherwise.
 
-1. Start the session, run `layout_report.py`, and read
-   `changed` and the checks to see what the user did and what it broke.
+1. Restart a session that was open while the user edited (it can read
+   positions, route ends and pour pieces that are not the board's), or
+   start one. Run `layout_report.py` and read `changed` and the checks to
+   see what the user did and what it broke.
 2. Change only what was asked, plus what the request forces (a route
    blocked by a part the user moved). Do not rerun the build scripts: they
    would undo the user's work. Write a small script for the change.
@@ -192,16 +261,20 @@ Python, and `jitx-code-layout` covers reading it. Answer each:
 
 ## Done
 
-- `connectivity`, `vias` and `sanity` met; no blocked route.
+- `connectivity`, `vias`, `sanity` and `pad_exits` met; `pin_selection`
+  met for each routed pool, unmeasurable only without `route_ends`;
+  `stale_labels` empty; no blocked route.
 - `issues_all`: no error-severity issue and every category complete; for
   SI designs every skew, delay and loss check met with margins, and every
   differential pair coupled on its structure.
-- No courtyard overlap; each pour one piece.
+- No overlapping parts; each pour one piece.
 - Report shortfalls first. Do not say done while anything the user asked
   for is unrouted, unmeasured or failing; say what is left and what blocks
   it. Then: the rules planned against with their files, requests that set a
   width or space, pads that share a via, what each pour joins and why,
-  ideal parts the user accepted, routes left for tags, limitations that
-  applied, and what you checked and what you did not.
+  ideal parts the user accepted, routes tagged or left to tag, tag
+  rules, limitations that applied, and what you
+  checked and what you did not.
 
-Do not write rules or tags in the source from here.
+Write rules and `Tag` classes through `jitx-layout-constraints`, not
+from here; tag layout objects here.
