@@ -5,7 +5,11 @@ to other copper than the clearance in force. This script measures it:
 
     jitx design exec <module.path.DesignClass> <this file>
 
-It reads the ``clearance`` entry of ``.jitx/interactive-layout/checks-config.json``
+From a session script of your own, ``measure(rd, nets, search_mm)`` returns
+the same result and writes nothing; the module needs only ``jitx`` and
+``shapely``.
+
+As a script it reads the ``clearance`` entry of ``.jitx/interactive-layout/checks-config.json``
 (optional) in the directory the session was started in, writes
 ``clearance.json`` beside it and returns a short summary. Millimetres,
 board-absolute:
@@ -46,7 +50,13 @@ measured against the trace's centreline with its arcs cut to within
 ``findings`` lists each pair of objects closer than the clearance, the
 closest spot of each pair once, worst first: the route, its net, the other
 object, its kind and net, the layer, the gap, the clearance, how far short in
-micrometres, whether an arc is involved, and the spot. A gap counts when it
+micrometres, whether an arc is involved, the spot, and ``source``: where the
+clearance comes from. ``design_rule`` names the clearance rule that sets it
+(its name, priority and the source line that declared it);
+``routing_structure`` names the routing structure on either object whose
+layer clearance it is; ``unattributed`` is anything else, such as a fab
+rule. A structure's clearance can exceed the design rules between the same
+nets, so say which one a finding breaks. A gap counts when it
 is short by more than ``RESOLUTION_MM``: the router lays traces exactly at
 the clearance, and floating point reads such a gap a fraction of a nanometre
 either side of it. ``unmeasured`` lists pairs the runtime would not resolve
@@ -58,22 +68,24 @@ from __future__ import annotations
 
 import json
 import math
-import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from jitx.circuit import Route
-from jitx.constraints import Clearance
+from jitx.component import Component
+from jitx.constraints import Clearance, RoutingStructureConstraint
 from jitx.controlpoint import ControlPoint
 from jitx.copper import Pour
 from jitx.feature import Cutout
-from jitx.inspect import extract
+from jitx.fileinfo import FileInfo
+from jitx.inspect import Trace, extract
 from jitx.landpattern import Pad, PadShape
 from jitx.layerindex import Side
 from jitx.run import ConstraintQuery
 from jitx.run.layout import RequestRejected
-from jitx.shapes.primitive import Arc, ArcPolyline, Circle, Polyline
+from jitx.shapes import Shape
+from jitx.shapes.primitive import Arc, ArcPolyline, Circle, PolygonSet, Polyline
 from jitx.shapes.shapely import ShapelyGeometry
 from jitx.via import Via, ViaDiameter
 from shapely.geometry import LineString
@@ -81,16 +93,7 @@ from shapely.geometry import Point as ShapelyPoint
 from shapely.geometry.base import BaseGeometry
 from shapely.strtree import STRtree
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from layout_report import (  # noqa: E402, RUF100
-    _CONTROL_ENDS,
-    LIST_LIMIT,
-    OUT_DIR,
-    _Keys,
-    _pieces,
-    _write,
-)
-
+OUT_DIR = Path(".jitx") / "interactive-layout"
 CONFIG = "checks-config.json"
 OUTPUT = "clearance.json"
 SEARCH_MM = 1.0
@@ -108,6 +111,11 @@ POLYGON_TOLERANCE_MM = 1e-5
 QUERY_BATCH = 500
 # Requests refused one query at a time before giving up on the rest.
 MAX_REFUSALS = 200
+LIST_LIMIT = 20
+# Attributes through which a route attaches to a control point: RoutePoint.pad,
+# PairInsertion.coupled and .uncoupled, PairPoint.front and .back. Coupled
+# endpoints carry .p and .n as well.
+_CONTROL_ENDS = ("pad", "coupled", "uncoupled", "front", "back")
 
 XY = tuple[float, float]
 
@@ -373,6 +381,35 @@ def _prims(placed: Any) -> list[_Prim]:
     return out
 
 
+class _Keys:
+    """Dotted keys for tree objects, with the common component prefix cut
+    from paths that start with it (the keys layout_report.py writes)."""
+
+    def __init__(self, rd: Any) -> None:
+        paths = [[str(p) for p in t.path] for t, _ in rd.query(Component)]
+        self.prefix: list[str] = []
+        if paths:
+            shortest = min(len(p) for p in paths)
+            while (
+                len(self.prefix) < shortest - 1
+                and len({p[len(self.prefix)] for p in paths}) == 1
+            ):
+                self.prefix.append(paths[0][len(self.prefix)])
+
+    def __call__(self, trace: Trace) -> str:
+        path = [str(p) for p in trace.path]
+        cut = len(self.prefix)
+        return ".".join(path[cut:] if path[:cut] == self.prefix else path)
+
+
+def _filled(shape: object) -> bool:
+    """Whether a pour's fill has come back with copper. Before it comes back
+    the pour holds its requested outline, which is not copper; a fill with no
+    copper comes back ``Empty``."""
+    geom = shape.geometry if isinstance(shape, Shape) else shape
+    return isinstance(geom, PolygonSet) and bool(geom.polygons)
+
+
 def _outline(placed: Any) -> BaseGeometry:
     """A placed shape as a board-absolute polygon, curves cut to within
     ``POLYGON_TOLERANCE_MM``."""
@@ -511,7 +548,7 @@ class _Board:
 
     def _pours(self) -> None:
         for trace, pour in self.rd.query(Pour):
-            if trace.transform is None or not _pieces(pour.shape):
+            if trace.transform is None or not _filled(pour.shape):
                 continue
             net, name = self.net(pour)
             layer = self.rd.layers.normalize(pour.layer)
@@ -586,9 +623,10 @@ def _touches(it: _Item, c: XY, reach: float) -> bool:
 
 def _resolve(
     rd: Any, pairs: list[tuple[_Item, _Item]]
-) -> tuple[list[float | None], list[dict[str, Any]]]:
-    """The clearance in force for each pair; None where the runtime refused."""
-    out: list[float | None] = [None] * len(pairs)
+) -> tuple[list[Any], list[dict[str, Any]]]:
+    """The runtime's ``ResolvedConstraints`` for each pair: the clearance in
+    force and the rules applied. None where the runtime refused."""
+    out: list[Any] = [None] * len(pairs)
     refused: list[dict[str, Any]] = []
     todo = list(range(len(pairs)))
     refusals = 0
@@ -638,15 +676,82 @@ def _resolve(
                 break
             continue
         for i, ans in zip(chunk, answers, strict=True):
-            out[i] = ans.clearance
+            out[i] = ans
         todo = todo[len(chunk) :]
     return out, refused
 
 
-def run(rd: Any, config: dict[str, Any]) -> dict[str, Any]:
-    spec = config.get("clearance") or {}
-    patterns: list[str] = list(spec.get("nets") or [])
-    search = float(spec.get("search_mm", SEARCH_MM))
+def _rule(rule: Any) -> dict[str, Any]:
+    info = FileInfo.get(rule)
+    return {
+        "rule": rule.name or repr(rule),
+        "priority": rule.priority,
+        "defined_at": str(info) if info is not None else None,
+    }
+
+
+def _structures(rd: Any, item: _Item) -> list[Any]:
+    """The routing structures the runtime applies to a route on its layer."""
+    if item.kind != "route":
+        return []
+    try:
+        (ans,) = rd.layout.constraints(
+            ConstraintQuery(item.obj, item.layer, effects=[RoutingStructureConstraint])
+        )
+    except RequestRejected:
+        return []
+    return [
+        a.effect.routing_structure for a in ans.applied if a.kind == "routing_structure"
+    ]
+
+
+def _source(rd: Any, a: _Item, b: _Item, ans: Any) -> dict[str, Any]:
+    """Where the clearance in force comes from: a design rule whose
+    clearance it is (``design_rule``, the rule's name, priority and source
+    line), a routing structure on either object whose layer clearance it is
+    (``routing_structure``, the structure's name), else ``unattributed``
+    (fab rules and other runtime defaults)."""
+    cl = ans.clearance
+    for applied in ans.applied:
+        value = getattr(applied.effect, "clearance", None)
+        if (
+            applied.kind == "clearance"
+            and value is not None
+            and abs(value - cl) <= RESOLUTION_MM
+        ):
+            return {"class": "design_rule", **_rule(applied.rule)}
+    for item in (a, b):
+        for rs in _structures(rd, item):
+            layers = getattr(rs, "layers", {}) or {}
+            if any(
+                getattr(la, "clearance", None) is not None
+                and abs(la.clearance - cl) <= RESOLUTION_MM
+                for la in layers.values()
+            ):
+                return {
+                    "class": "routing_structure",
+                    "structure": rs.name,
+                    "on": item.key,
+                }
+    return {"class": "unattributed"}
+
+
+def measure(
+    rd: Any, nets: list[str] | None = None, search_mm: float = SEARCH_MM
+) -> dict[str, Any]:
+    """Measure clearance on the routed copper of the design ``rd`` holds.
+
+    Args:
+        rd: The design session's handle, as ``main(rd)`` receives it.
+        nets: Names of the nets whose routes are checked, exactly or by a
+            prefix ending in ``*``. None or empty checks every route.
+        search_mm: How far from each route to look for other copper.
+
+    Returns the full result ``clearance.json`` holds (module docstring);
+    writes nothing.
+    """
+    patterns: list[str] = list(nets or [])
+    search = float(search_mm)
     board = _Board(rd)
     subjects = [
         i
@@ -702,12 +807,13 @@ def run(rd: Any, config: dict[str, Any]) -> dict[str, Any]:
                 closest[pair] = (g, at, arc, si, j)
     keys = list(closest)
     pairs = [(board.items[closest[k][3]], board.items[closest[k][4]]) for k in keys]
-    clearances, refused = _resolve(rd, pairs)
+    answers, refused = _resolve(rd, pairs)
     findings: list[dict[str, Any]] = []
     widest = 0.0
-    for k, (a, b), cl in zip(keys, pairs, clearances, strict=True):
-        if cl is None:
+    for k, (a, b), ans in zip(keys, pairs, answers, strict=True):
+        if ans is None or ans.clearance is None:
             continue
+        cl = float(ans.clearance)
         widest = max(widest, cl)
         g, at, arc, _, _ = closest[k]
         if g < cl - RESOLUTION_MM:
@@ -724,6 +830,7 @@ def run(rd: Any, config: dict[str, Any]) -> dict[str, Any]:
                     "short_um": round((cl - g) * 1000, 3),
                     "arc": arc,
                     "at": [round(at[0], 4), round(at[1], 4)],
+                    "source": _source(rd, a, b, ans),
                 }
             )
     findings.sort(key=lambda f: -f["short_um"])
@@ -741,19 +848,35 @@ def run(rd: Any, config: dict[str, Any]) -> dict[str, Any]:
         "pair_legs_not_measured": [list(p) for p in sorted(pair_legs)],
         "met": not findings and not refused,
     }
-    written = _write(OUTPUT, result)
+    return result
+
+
+def run(rd: Any, config: dict[str, Any]) -> dict[str, Any]:
+    """Measure with a checks config's ``clearance`` entry, write
+    ``clearance.json`` and return a short summary."""
+    spec = config.get("clearance") or {}
+    result = measure(
+        rd, list(spec.get("nets") or []), float(spec.get("search_mm", SEARCH_MM))
+    )
+    out = Path.cwd() / OUT_DIR
+    out.mkdir(parents=True, exist_ok=True)
+    (out / OUTPUT).write_text(json.dumps(result, indent=1))
+    findings: list[dict[str, Any]] = result["findings"]
     by_kind: dict[str, int] = {}
+    by_source: dict[str, int] = {}
     for f in findings:
         by_kind[f["other_kind"]] = by_kind.get(f["other_kind"], 0) + 1
+        by_source[f["source"]["class"]] = by_source.get(f["source"]["class"], 0) + 1
     return {
-        "written": written,
+        "written": str(out / OUTPUT),
         "met": result["met"],
         "findings": len(findings),
         "by_other_kind": by_kind,
-        "unmeasured": len(refused),
-        "pair_legs_not_measured": len(pair_legs),
+        "by_source": by_source,
+        "unmeasured": len(result["unmeasured"]),
+        "pair_legs_not_measured": len(result["pair_legs_not_measured"]),
         "routes_checked": result["routes_checked"],
-        "pairs_measured": len(pairs),
+        "pairs_measured": result["pairs_measured"],
         "widest_clearance_mm": result["widest_clearance_mm"],
         "search_too_small": result["search_too_small"],
         "worst": [
@@ -767,6 +890,7 @@ def run(rd: Any, config: dict[str, Any]) -> dict[str, Any]:
                     "clearance_mm",
                     "short_um",
                     "at",
+                    "source",
                 )
             }
             for f in findings[:LIST_LIMIT]
