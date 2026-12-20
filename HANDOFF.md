@@ -36,13 +36,34 @@ Branch `skills/eval-byte-lane-routing`, worktree from v2.1.0 (d7f00f6). Brief:
   (ruff I001 in untouched layout_checks.py and test_layout_checks.py predates
   this branch).
 
-## Interrupted
+## Measured run 1 (finished before the power-off)
 
-- Measured run 1 at 1eac893:
-  `~/ai-baseline-evals-runs/20261220T175643Z-js4-byte-lanes-jitx-opus-skills-skills-eval-byte-lane-routing`
-  (136 tool calls when last checked; it called layout_clearance.py). Will be
-  interrupted by the power-off: no result. run.py held its own slot; I did not
-  touch it.
+`~/ai-baseline-evals-runs/20261220T175643Z-js4-byte-lanes-jitx-opus-skills-skills-eval-byte-lane-routing`,
+skills at 1eac893. bin/report.py against the v2.1.0 run:
+
+| run | cost USD | turns | minutes | checks |
+|---|---|---|---|---|
+| this branch, run 1 | 19.16 | 152 | 132.1 | 3/4 |
+| v2.1.0 (20261220T133823Z) | 17.75 | 290 | 138.9 | 3/4 |
+
+- Copper grader failed (exit 1), but checks.json keeps only the tail of its
+  output (via warnings and wx asserts), so the finding count is unknown.
+  Next: regrade output/ on a scratch copy as before (regrade-bl-j) to get
+  the counted clearance findings.
+- JITX issues: byte lanes 60 of 60 groups met (whole design 61 met, 122 not
+  met, other channels).
+- The runner ran layout_clearance.py on its 22 nets and reported 3 findings
+  it left open (COMPLETION.md, "What is left"): DQ[2][0] to its DQS[2] route
+  0.3159 mm where the runtime resolves 0.36068 although the rule it routed
+  to is 0.3175; DQ[2][1] to DQ[2][0] 9.4 um short of 0.15748; DQ[2][0] to a
+  Part 1 escape point 0.26 um short of 0.3175. Open question this raises for
+  the check: why the constraints query answers 0.36068 (0.3175 + 0.04318)
+  between a DQ route and a strobe pair route when the router holds 0.3175.
+  Whether that is a structure clearance on the pair or a runtime quirk
+  decides whether the first finding is real. 7d61393's `source` field should
+  answer it.
+- Session drops: 3 (two while meandering, one at build load), down from 5
+  hangs in v2.1.0; envelopes given in separate execs afterwards.
 
 ## Half done / next steps
 
@@ -53,7 +74,7 @@ Branch `skills/eval-byte-lane-routing`, worktree from v2.1.0 (d7f00f6). Brief:
    `_saved/P2/jrun-p2/checks-config.json` set to bytes 2 and 3 nets; expect
    DQ[3][4]/DMI[2] as design_rule (7H) and the other two as
    routing_structure (SE_46). Then stop and release.
-2. Rerun the repo checks, commit, then measured runs (budget 2; run 1 lost):
+2. Rerun the repo checks, commit, then measured run 2 (budget 2, run 1 used):
    `cd ~/projects/ai-baseline-evals && python3 bin/run.py --case js4-byte-lanes --arm jitx --model opus --skills-ref skills/eval-byte-lane-routing`.
 3. Report: per run copper grade, JITX issues, cost, turns, wall vs v2.1.0
    ($17.75, 290 turns, 8332 s, 8 counted findings, 60/60 groups met).
