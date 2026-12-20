@@ -208,7 +208,7 @@ python <skill>/scripts/layout_placement.py audit   # no session: placement from 
 | `pair_sides` (`-f pair_sides`) | each pair insertion's sides from its legs' copper: `sides_right`, `swapped`, `legs_missing`, `undetermined` (with a reason); the insertion's position and its legs' ends (`references/api.md`, Differential pairs, for what to do) |
 | `circuitousness`, `loops`, `decap_vias`, `power`, `power_paths` | placement and routing quality (`references/general-pnr.md`) |
 | `issues_all` | every constraint result with its margin, and the issue groups met and not met by category; SI passes or fails here, never on your own estimates (`references/si-pnr.md`) |
-| `layout_clearance.py` | every routed trace against other nets' copper on its layer, at the clearance the runtime resolves for each pair; each spot closer than that, worst first |
+| `layout_clearance.py` | every routed trace against other nets' copper on its layer, at the clearance the runtime resolves for each pair; each spot closer than that, worst first, with the design rule or routing structure that sets the clearance |
 
 `rd.issues()` does not report clearance, and the router can lay a trace
 closer to other copper than the clearance in force, between two of your
