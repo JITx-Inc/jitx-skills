@@ -303,8 +303,9 @@ shapes and still decides overlaps.
 - Leave `width` and `space` to the rules, except at a fine-pitch pad
   narrower than the rule's width across the entry direction: a rule-width
   route there can come back with less than the clearance, unreported by
-  `rd.issues()`. Narrow the leg that ends at the pad to the pad's width
-  (`width=` on that `route`, on a `via` request's pad stub, or on the last
+  `rd.issues()` (`layout_clearance.py` finds it). Narrow the leg that ends
+  at the pad to the pad's width (`width=` on that `route`, on a `via`
+  request's pad stub, or on the last
   leg after a `route_point`), and on a power net keep it within
   `neck_down_mm`.
 - A route can keep a stale detour after its parts move: delete, sync,

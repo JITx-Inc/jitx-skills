@@ -41,7 +41,9 @@ Work around these and say where they affected the result.
 
 - `route_ends`, `tag`, `untag`, `tags` and `constraints` are not in every
   `jitx`: test `hasattr(rd.layout, "route_ends")`. Otherwise take pads
-  from `provide`/`require`, rules from the source, and list routes to tag.
+  from `provide`/`require`, rules from the source, and list routes to tag;
+  without `constraints`, `layout_clearance.py` cannot run, so say clearance
+  is unchecked.
 - Net labels lag a pin assignment change: after the assignment moves, the
   nets read from Python (`rd.nets`, a pad's or control point's net) can
   still show the old assignment until a fresh capture (the checks'
@@ -55,6 +57,12 @@ Work around these and say where they affected the result.
   connection to the runtime (Session, below): a batch of a thousand or
   more deletes can do this. Send large work in batches of tens of
   objects, deletes included, with a `sync` between.
+- Length matching can stall it the same way: while the router meanders
+  routes with an envelope, the session can lose its connection, and
+  routing many routes that each carry one has done it. Route with
+  `envelope_overhead=0`, measure, then give an envelope only to the routes
+  whose margin needs one, a few per `exec`, with a bounded `sync` and a
+  read-back between (`references/si-pnr.md`).
 
 ## Session
 
@@ -163,7 +171,10 @@ Board-absolute mm and degrees CCW; layer 0 is top, `-1` is bottom.
 | `sync(timeout)` | Wait for routing and checks to settle |
 
 - Endpoints: a pad, a single-pad port, a via, a control point.
-- `place` and `delete` do not wait; `sync` after them.
+- `place` and `delete` do not wait; `sync` after them. Every other direct
+  `rd.layout` request waits for the router by default with no limit of
+  yours: where routing can run long, pass `wait=False`, follow with
+  `sync(timeout=...)`, and read its False as still routing.
 - `with rd.layout.batch() as b:` applies in order, all or nothing. A via or
   control point made in a batch can be used from the next batch.
 - A refused request raises `RequestRejected`; read its `message`.
@@ -181,12 +192,13 @@ jitx design exec my_pkg.main.MyDesign <skill>/scripts/layout_report.py -f issues
 jitx design exec my_pkg.main.MyDesign <skill>/scripts/layout_checks.py              # checks.json
 jitx design exec my_pkg.main.MyDesign <skill>/scripts/layout_checks.py -f pin_ends
 jitx design exec my_pkg.main.MyDesign <skill>/scripts/layout_checks.py -f pair_sides
+jitx design exec my_pkg.main.MyDesign <skill>/scripts/layout_clearance.py           # clearance.json
 python <skill>/scripts/layout_placement.py audit   # no session: placement from state.json
 ```
 
 | Read | Tells you |
 |---|---|
-| report summary | ideal and unplaced parts, overlapping parts, parts off the board, blocked routes, split, empty and `fill_unknown` pours (sync and rerun), issue counts, tightest skew and loss margins; a pending category means rerun |
+| report summary | ideal and unplaced parts, overlapping parts, parts off the board, blocked routes, routes that read routed with no copper, split, empty and `fill_unknown` pours (sync and rerun), issue counts, tightest skew and loss margins; a pending category means rerun |
 | report `changed` | what moved, appeared or went away since the previous report, the user's editor changes included |
 | `connectivity` | nets whose pads are not all joined by routes, vias and pour fills; `rd.issues()` does not report an unrouted plain net |
 | `vias` | per pad-to-pad connection, its vias: one its ends did not need (`redundant`), or one farther than `via_reach_mm` from the end it serves (`far_from_end`); every via joined on fewer than two layers (`dangling`), and every via in a pad whose definition does not allow it (`via_in_pad`) |
@@ -195,11 +207,16 @@ python <skill>/scripts/layout_placement.py audit   # no session: placement from 
 | `pad_exits` | lead-pad routes leaving across a long side toward a neighbour (`references/general-pnr.md`, Pad exits) |
 | `pair_sides` (`-f pair_sides`) | each pair insertion's sides from its legs' copper: `sides_right`, `swapped`, `legs_missing`, `undetermined` (with a reason); the insertion's position and its legs' ends (`references/api.md`, Differential pairs, for what to do) |
 | `circuitousness`, `loops`, `decap_vias`, `power`, `power_paths` | placement and routing quality (`references/general-pnr.md`) |
-| `issues_all` | every constraint result with its margin; SI passes or fails here, never on your own estimates (`references/si-pnr.md`) |
+| `issues_all` | every constraint result with its margin, and the issue groups met and not met by category; SI passes or fails here, never on your own estimates (`references/si-pnr.md`) |
+| `layout_clearance.py` | every routed trace against other nets' copper on its layer, at the clearance the runtime resolves for each pair; each spot closer than that, worst first |
 
-`rd.issues()` does not check trace clearance; measure it from the copper
-where a rule matters. Write a scorer for anything else you are optimizing
-and run it every batch.
+`rd.issues()` does not report clearance, and the router can lay a trace
+closer to other copper than the clearance in force, between two of your
+own routes included. Run `layout_clearance.py` after routing and after
+every re-tune, with `clearance.nets` in the checks config set to the nets
+you routed; fix each finding by re-routing one of the two (turns that hold
+it off the other, or a section end moved) and run it again. Write a scorer
+for anything else you are optimizing and run it every batch.
 
 ## Build
 
@@ -267,6 +284,8 @@ Python, and `jitx-code-layout` covers reading it. Answer each:
 - `issues_all`: no error-severity issue and every category complete; for
   SI designs every skew, delay and loss check met with margins, and every
   differential pair coupled on its structure.
+- `layout_clearance.py` met on the nets you routed: no finding and nothing
+  unmeasured. A met issues report is not a clearance check.
 - No overlapping parts; each pour one piece.
 - Report shortfalls first. Do not say done while anything the user asked
   for is unrouted, unmeasured or failing; say what is left and what blocks

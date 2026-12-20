@@ -82,7 +82,15 @@ no measurement is unmeasured, not passing.
   margins need it. `envelope_overhead` on `route` or `modify` sets the
   serpentine width (`0` disables matching, None takes the constraints);
   plan where each serpentine goes before routing neighbours into it.
-  `UnsquiggledRoute` means no room for it.
+  `UnsquiggledRoute` means no room for it. Route every line with
+  `envelope_overhead=0`, read the margins (`issues_all`), then `modify`
+  the envelope on only the routes that need one, a few per `exec`, each
+  followed by a bounded `sync` and a read-back: meandering many routes at
+  once can drop the session (SKILL.md, Limitations).
+- Clearance from the copper. The issues report has no clearance check,
+  and a met skew says nothing about spacing: run `layout_clearance.py`
+  on the group's nets after routing and after each re-tune, and repair
+  each finding before you report the group done.
 
 Expect to write solvers as project scripts, each writing its decisions to
 a file: pin assignment, via breakout, route paths. `UnassignedPin` lists
@@ -94,4 +102,5 @@ solver checked.
 Its decoupling placed and fanned out before its signals; every path routed
 and measured; every skew, delay and loss check met with margins reported;
 each differential pair coupled on its structure; no `UnsquiggledRoute` or
-blocked route; length matching only where margins needed it.
+blocked route; length matching only where margins needed it;
+`layout_clearance.py` met on its nets.
