@@ -9,7 +9,9 @@ A layout in code is fixed: every build puts its control points and vias where th
 
 ## Environment
 
-Invoke the base `jitx` skill first. Worked patterns are `jitxexamples` modules, which the base skill's Step 1 installs. If a named module is missing, the installed copy predates it: rerun that step's `jitxexamples` line, which upgrades it to the supported release, and if the module is still missing, say so and work from the rules here.
+Invoke the base `jitx` skill first. When the project already builds here (`jitx runtime status` reads `reachable` and `jitx find` lists the design), its setup is done: skip its Install steps and start the work. Worked patterns are `jitxexamples` modules, which the base skill's Step 1 installs; print a named one's path with `python -c "import jitxexamples.patterns.<name> as m; print(m.__file__)"`. If a named module is missing, the installed copy predates it: rerun that step's `jitxexamples` line, which upgrades it to the supported release, and if the module is still missing, say so and work from the rules here.
+
+Read [`jitx-layout-constraints`](../jitx-layout-constraints/SKILL.md) when you write a rule or tag, not before.
 
 ## Code or designer
 
@@ -107,7 +109,17 @@ Compare structures and realized copper with `rd.root.substrate.constraints`. A s
 
 ## Verification
 
-A check proves every requested property from the capture: `with jitx.runtime as r: rd = r.submit(MyDesign)`, `rd.capture()`, read, assert, exit nonzero on failure. Take expected values from the request, documents and geometry, never from your own code's constants.
+Every requested property is shown from the capture, with expected values taken from the request, documents and geometry, never from your own code's constants.
+
+For routes, run [`scripts/route_report.py`](scripts/route_report.py) from this skill after `jitx build` passes, from the project root with the project's Python and its runtime running:
+
+```bash
+python <skill directory>/scripts/route_report.py <module.path.DesignClass>   # --route <text> to filter, --segments, --json <file>
+```
+
+For each `Route` it prints the board layer, routed or `BLOCKED`, each trace's net, drawn width, straight and arc segments, length and ends in board millimetres, a coupled section's pair gap, the two nearest other nets on the layer with their edge-to-edge clearance, and the runtime's issues on the route; then every width, gap or clearance below the substrate's `min_copper_*` floors, and `rd.issues()`. It exits 1 when a route is blocked or has no copper. Compare its lines with the expected values, quote them in the completion, and do not write a readback of your own for what it prints. Its module docstring says how each value is measured.
+
+For anything else (a pour, generated vias, a distance between two particular shapes), write a check: `with jitx.runtime as r: rd = r.submit(MyDesign)`, `rd.capture()`, read, assert, exit nonzero on failure. The report's `trace_report` and `other_copper` functions are a starting point.
 
 | Claim | Read and assert |
 |---|---|

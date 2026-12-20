@@ -139,7 +139,7 @@ These hold for every JITX skill.
 - **Run pyright inside the project's environment.** Without `jitx` in the interpreter, pyright reports `Import "jitx" could not be resolved`: never "fix" the imports. From outside the venv, point pyright at it with `[tool.pyright] venvPath`/`venv` or `pyright --pythonpath`.
 - **Commit a ruff config and run ruff from the project root.** Set `line-length` explicitly if the project emits Python. `RUF012` flags class-body port arrays (`GND = [Port() for _ in range(n)]`): silence it per file in `[tool.ruff.lint.per-file-ignores]` with a comment. Moving the ports into `__init__` breaks the component.
 - **Copy `scripts/check.py` and `scripts/grep_gates.py` from this skill into the project's `scripts/`** and run `python scripts/check.py <ns>/` before calling work done. It runs ruff, ruff format, pyright, the grep gates and, with `--build`, a build. How to disposition a gate hit: `jitx-project-builder` [`references/completion-blocks.md`](../jitx-project-builder/references/completion-blocks.md).
-- **Run `jitx-code-review`** before declaring a task complete.
+- **Review by the size of the work.** Complete-board work runs `jitx-code-review` on every task (`jitx-project-builder`). Single-task work runs it when the user asks for a review, or when the change models a component, generates design objects from a file or table, or spans more than one module. Any other single-task change, such as layout, rules or wiring in one module, gets a pass of the code you wrote against the Don'ts below instead, and the completion says so beside `check.py`'s result.
 - **Tests are scaffolding.** Test freely in `jitx.test.TestCase` (`python -m unittest discover -s tests`), with expected values from a datasheet, report, standard, requirement or formula, never the code; test designs set `parts_lock = Lock(mode=LockMode.OFF)`. Finally, delete your scaffolding tests and report what they checked and that they passed. User-requested or pre-existing tests and `TestDesign` harnesses stay. The checks that stay are `check.py`, every design build (`jitx build-all`) and a generator's `--check`.
 
 ### Don'ts
@@ -181,7 +181,7 @@ class Find(TestCase):
 
 - **`visit`** yields each structural match with its `Trace` (`path`, `transform`). `extract` is `visit` without the trace. `decompose` stops at direct children, traversing lists and dicts.
 - **`jitx.query.query`** takes keyword-only `through`, `opaque`, `refs` and `filter` and converts objects through registered transformers, such as `Pad -> Copper`, `Via -> Copper`, `Via -> Cutout` and `Route -> Copper`; a `Pour` is already `Copper`. Results are in the source's local frame: compose `trace.transform`.
-- **What the runtime knows:** `with jitx.runtime as r: rd = r.submit(MyDesign)` gives `rd.root`, `rd.query(...)`, `rd.nets.find(element)` (the `Net` the runtime assigned, or `None`) and `rd.layers`. Realized routes and pours need `r.capture(...)`. Capture semantics, verification loop: `jitx-code-layout` "Verification".
+- **What the runtime knows:** `with jitx.runtime as r: rd = r.submit(MyDesign)` gives `rd.root`, `rd.query(...)`, `rd.nets.find(element)` (the `Net` the runtime assigned, or `None`) and `rd.layers`. Realized routes and pours need `r.capture(...)`. Capture semantics, verification loop: `jitx-code-layout` "Verification", whose `scripts/route_report.py` prints every code route's realized widths, layers, gaps and clearances.
 
 ## Sub-skills
 
