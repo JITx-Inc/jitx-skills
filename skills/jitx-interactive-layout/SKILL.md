@@ -215,7 +215,11 @@ closer to other copper than the clearance in force, between two of your
 own routes included. Run `layout_clearance.py` after routing and after
 every re-tune, with `clearance.nets` in the checks config set to the nets
 you routed; fix each finding by re-routing one of the two (turns that hold
-it off the other, or a section end moved) and run it again. Write a scorer
+it off the other, or a section end moved) and run it again. Each finding
+names its source: a design rule, or a routing structure whose clearance is
+larger than every rule between the two nets (the runtime holds the larger).
+The router has laid copper at a rule's value where a structure asked for
+more, so report which one each gap breaks. Write a scorer
 for anything else you are optimizing and run it every batch.
 
 ## Build

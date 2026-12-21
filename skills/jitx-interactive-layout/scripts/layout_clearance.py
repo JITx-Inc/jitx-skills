@@ -51,12 +51,15 @@ measured against the trace's centreline with its arcs cut to within
 closest spot of each pair once, worst first: the route, its net, the other
 object, its kind and net, the layer, the gap, the clearance, how far short in
 micrometres, whether an arc is involved, the spot, and ``source``: where the
-clearance comes from. ``design_rule`` names the clearance rule that sets it
-(its name, priority and the source line that declared it);
-``routing_structure`` names the routing structure on either object whose
-layer clearance it is; ``unattributed`` is anything else, such as a fab
-rule. A structure's clearance can exceed the design rules between the same
-nets, so say which one a finding breaks. A gap counts when it
+clearance comes from. ``design_rule`` names the clearance rule whose value it
+is (its name, priority and the source line that declared it).
+``routing_structure`` means it is larger than every clearance rule between
+the two objects and equals the layer clearance of the substrate structures
+named: a structure set on either net, by a structure rule or by an SI
+constraint, holds other copper to its own clearance, and the runtime takes
+the larger. The rules that apply are listed beside it, so a finding can say
+whether the gap breaks the rule too or only the structure. ``unattributed``
+is anything else, such as a fab rule. A gap counts when it
 is short by more than ``RESOLUTION_MM``: the router lays traces exactly at
 the clearance, and floating point reads such a gap a fraction of a nanometre
 either side of it. ``unmeasured`` lists pairs the runtime would not resolve
@@ -74,7 +77,7 @@ from typing import Any
 
 from jitx.circuit import Route
 from jitx.component import Component
-from jitx.constraints import Clearance, RoutingStructureConstraint
+from jitx.constraints import Clearance
 from jitx.controlpoint import ControlPoint
 from jitx.copper import Pour
 from jitx.feature import Cutout
@@ -87,6 +90,7 @@ from jitx.run.layout import RequestRejected
 from jitx.shapes import Shape
 from jitx.shapes.primitive import Arc, ArcPolyline, Circle, PolygonSet, Polyline
 from jitx.shapes.shapely import ShapelyGeometry
+from jitx.si import DifferentialRoutingStructure, RoutingStructure
 from jitx.via import Via, ViaDiameter
 from shapely.geometry import LineString
 from shapely.geometry import Point as ShapelyPoint
@@ -690,50 +694,53 @@ def _rule(rule: Any) -> dict[str, Any]:
     }
 
 
-def _structures(rd: Any, item: _Item) -> list[Any]:
-    """The routing structures the runtime applies to a route on its layer."""
-    if item.kind != "route":
-        return []
-    try:
-        (ans,) = rd.layout.constraints(
-            ConstraintQuery(item.obj, item.layer, effects=[RoutingStructureConstraint])
-        )
-    except RequestRejected:
-        return []
-    return [
-        a.effect.routing_structure for a in ans.applied if a.kind == "routing_structure"
-    ]
+def _structure_clearances(rd: Any) -> dict[tuple[int, float], list[str]]:
+    """The substrate's routing structures by (layer, clearance): what a
+    structure set on a net (by a structure rule or an SI constraint) holds
+    other copper to on that layer."""
+    out: dict[tuple[int, float], list[str]] = {}
+    sub = getattr(rd.root, "substrate", None)
+    if sub is None:
+        return out
+    for kind in (RoutingStructure, DifferentialRoutingStructure):
+        for rs in extract(sub, kind):
+            for ref, la in rs.layers.items():
+                value = getattr(la, "clearance", None)
+                if value is None:
+                    continue
+                try:
+                    layer = rd.layers.normalize(ref)
+                except (TypeError, ValueError, KeyError):
+                    continue
+                out.setdefault((layer, round(value, 6)), []).append(rs.name)
+    return out
 
 
-def _source(rd: Any, a: _Item, b: _Item, ans: Any) -> dict[str, Any]:
-    """Where the clearance in force comes from: a design rule whose
-    clearance it is (``design_rule``, the rule's name, priority and source
-    line), a routing structure on either object whose layer clearance it is
-    (``routing_structure``, the structure's name), else ``unattributed``
-    (fab rules and other runtime defaults)."""
+def _source(
+    a: _Item, ans: Any, structures: dict[tuple[int, float], list[str]]
+) -> dict[str, Any]:
+    """Where the clearance in force comes from. ``design_rule``: a clearance
+    rule whose value it is (name, priority, declaring line).
+    ``routing_structure``: larger than every rule that applies, and the
+    layer clearance of the substrate structures named (a structure on
+    either net, set by a structure rule or an SI constraint); the rules that
+    apply are listed beside it. ``unattributed``: neither, such as a fab
+    rule."""
     cl = ans.clearance
-    for applied in ans.applied:
-        value = getattr(applied.effect, "clearance", None)
-        if (
-            applied.kind == "clearance"
-            and value is not None
-            and abs(value - cl) <= RESOLUTION_MM
-        ):
+    rules = [
+        (applied, float(applied.effect.clearance))
+        for applied in ans.applied
+        if applied.kind == "clearance"
+        and getattr(applied.effect, "clearance", None) is not None
+    ]
+    for applied, value in rules:
+        if abs(value - cl) <= RESOLUTION_MM:
             return {"class": "design_rule", **_rule(applied.rule)}
-    for item in (a, b):
-        for rs in _structures(rd, item):
-            layers = getattr(rs, "layers", {}) or {}
-            if any(
-                getattr(la, "clearance", None) is not None
-                and abs(la.clearance - cl) <= RESOLUTION_MM
-                for la in layers.values()
-            ):
-                return {
-                    "class": "routing_structure",
-                    "structure": rs.name,
-                    "on": item.key,
-                }
-    return {"class": "unattributed"}
+    beside = [{**_rule(applied.rule), "clearance_mm": v} for applied, v in rules]
+    names = structures.get((a.layer, round(cl, 6)))
+    if names:
+        return {"class": "routing_structure", "structures": names, "rules": beside}
+    return {"class": "unattributed", "rules": beside}
 
 
 def measure(
@@ -808,6 +815,7 @@ def measure(
     keys = list(closest)
     pairs = [(board.items[closest[k][3]], board.items[closest[k][4]]) for k in keys]
     answers, refused = _resolve(rd, pairs)
+    structures = _structure_clearances(rd)
     findings: list[dict[str, Any]] = []
     widest = 0.0
     for k, (a, b), ans in zip(keys, pairs, answers, strict=True):
@@ -830,7 +838,7 @@ def measure(
                     "short_um": round((cl - g) * 1000, 3),
                     "arc": arc,
                     "at": [round(at[0], 4), round(at[1], 4)],
-                    "source": _source(rd, a, b, ans),
+                    "source": _source(a, ans, structures),
                 }
             )
     findings.sort(key=lambda f: -f["short_um"])
