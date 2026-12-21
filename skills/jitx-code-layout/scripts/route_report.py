@@ -39,8 +39,9 @@ transform of the circuit that declares the route. Arcs are measured as
 polylines within 1e-4 mm. Values print to 1e-4 mm.
 
 Exit 0 when every reported route is routed with copper, 1 when one is
-blocked or has no traces, 2 when the design cannot be loaded or no route
-matches. It changes nothing in the design or the project.
+blocked or has no traces, 2 when the design cannot be loaded, no runtime is
+running for the project, or no route matches. It changes nothing in the
+design or the project.
 """
 
 from __future__ import annotations
@@ -434,10 +435,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     import jitx
 
     cls = load(args.design)
-    with jitx.runtime as r:
-        rd = r.submit(cls)
-        rd.capture()
-        report = build_report(rd, args.design, args.route, args.reach)
+    try:
+        with jitx.runtime as r:
+            rd = r.submit(cls)
+            rd.capture()
+            report = build_report(rd, args.design, args.route, args.reach)
+    except Exception as exc:
+        if "active JITX runtime" not in str(exc):
+            raise
+        print(
+            f"route_report: {exc}. Run it from the project root once"
+            " `jitx runtime status` reads reachable.",
+            file=sys.stderr,
+        )
+        return 2
     if not report.routes:
         print(
             f"route_report: no Route in {args.design}"
