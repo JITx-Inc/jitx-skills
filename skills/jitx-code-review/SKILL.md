@@ -1,6 +1,6 @@
 ---
 name: jitx-code-review
-description: "Same-model self-critique pass for JITX Python code just written in this workspace. Use when the user asks to \"review my JITX code\", \"self-critique\", \"check JITX conventions\", \"find string-hacking\", \"check framework-boundary issues\", \"audit before merge\", or any equivalent. Mandatory for complete-board tier at task acceptance (folds into Think Twice); for single-task work, when the user asks or the change models a component, generates design objects from a file or table, or spans more than one module. Catches the architectural failure modes that grep gates and static linters miss — parallel string-keyed models, reflection-as-iteration (regardless of whether on self), owner-shaped data misplaced in design code, build-spec-then-iterate, module-import-time parallel models, and framework-boundary-bypass (the \"framework does it, therefore so can I\" trap). Applies an ownership test to every banned-pattern hit or proposed exception. Produces severity-tagged findings (CRITICAL / WARNING / NOTE) that fold into the task acceptance block."
+description: "Same-model self-critique pass for JITX Python code just written in this workspace. Use when the user asks to \"review my JITX code\", \"self-critique\", \"check JITX conventions\", \"find string-hacking\", \"check framework-boundary issues\", \"audit before merge\", or any equivalent. Mandatory for complete-board tier at task acceptance (folds into Think Twice); single-task triggers in the body. Catches the architectural failure modes that grep gates and static linters miss — parallel string-keyed models, reflection-as-iteration (regardless of whether on self), owner-shaped data misplaced in design code, build-spec-then-iterate, module-import-time parallel models, and framework-boundary-bypass (the \"framework does it, therefore so can I\" trap). Applies an ownership test to every banned-pattern hit or proposed exception. Produces severity-tagged findings (CRITICAL / WARNING / NOTE) that fold into the task acceptance block."
 ---
 
 # JITX Code Review
@@ -14,8 +14,8 @@ Phase 3b's same-model pre-pass is the **four-pass design audit** (not this skill
 ## When this skill runs
 
 - **Mandatory** for every accepted task in complete-board tier. The `jitx-project-builder` skill invokes this at the Think Twice step in `task-execution.md` Part A Step 4 (before the orchestrator's acceptance review). The task acceptance block's `JITX code review (self):` field carries the finding count + disposition; missing or `not run` defaults to `block`.
-- **Single-task tier:** when the user asks ("review my JITX code"), or when the change models a component, generates design objects from a file or table, or spans more than one module. Any other single-task change gets the base skill's Don'ts pass instead ([`jitx` Writing good code](../jitx/SKILL.md#writing-good-code)).
-- **Not a replacement** for codex outside-voice. Codex still runs at Phase 3b (mandatory complete-board) and per-task for the trigger list (MCU/FPGA, RF, power converter, safety, high-speed digital, battery — see `jitx-project-builder/references/outside-voice-review.md`).
+- **Single-task tier:** when the user asks ("review my JITX code"), or the change models a component, generates design objects from a file or table, or spans modules. Other single-task work: the Don'ts pass in [`jitx` Writing good code](../jitx/SKILL.md#writing-good-code).
+- **Not a replacement** for codex outside-voice. Codex still runs at Phase 3b (mandatory complete-board) and per-task for the trigger list above (`jitx-project-builder/references/outside-voice-review.md`).
 
 ## Inputs the review takes
 

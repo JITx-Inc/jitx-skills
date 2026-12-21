@@ -33,7 +33,7 @@ from jitx.toleranced import Toleranced
 
 ## When to Use Pin Assignment
 
-Use it when a part's pins can serve more than one role and the choice should stay open until routing: MCU GPIO and peripheral muxing, DiffPair P/N polarity where protocol and controller allow it, PCIe lane order and width, DDR byte and bit swapping, channel choice on a pass-through part with identical channels. Use fixed wiring when the mapping is 1:1 (DDR address pins, CK polarity), or the datasheet gives one valid pin function. For a self-critique pass after writing, invoke `jitx-code-review` (optional for single-task use).
+Use it when a part's pins can serve more than one role and the choice should stay open until routing: MCU GPIO and peripheral muxing, DiffPair P/N polarity where protocol and controller allow it, PCIe lane order and width, DDR byte and bit swapping, channel choice on a pass-through part with identical channels. Use fixed wiring when the mapping is 1:1 (DDR address pins, CK polarity), or the datasheet gives one valid pin function. Self-review: `jitx-code-review` or the Don'ts pass, by the review rule in `jitx` [Writing good code](../jitx/SKILL.md#writing-good-code).
 
 ## Bundles
 
