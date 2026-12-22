@@ -54,13 +54,11 @@ Work around these and say where they affected the result.
   session's Python state. If `exec` starts failing unexplained, restart the
   session. A failure that a restart and this skill do not explain:
   `jitx-bug-report`.
-- A large batch can stall the session long enough that it loses its
-  connection to the runtime (Session, below): a batch of a thousand or
-  more deletes can do this. Send large work in batches of tens of
-  objects, deletes included, with a `sync` between.
-- Meandering, or deleting among many routes, can drop it even in small
-  batches. The runtime keeps the batch: restart, then read back before
-  resending.
+- A batch can stall the session until it loses its connection to the
+  runtime (Session, below): a thousand deletes can, and on a large design
+  so can ten per batch with a `sync` between, or one batch of envelope
+  changes. No safe size is known: keep batches to tens, and after a drop
+  restart and read back before resending; the runtime keeps the batch.
 
 ## Session
 
@@ -211,12 +209,12 @@ python <skill>/scripts/layout_placement.py audit   # no session: placement from 
 
 `rd.issues()` does not report clearance, and the router can lay a trace
 closer to other copper than the clearance in force, between two of your
-own routes included. Run `layout_clearance.py` after routing, with
-`clearance.nets` in the checks config set to the nets you routed. To
-repair a finding, end the leg at a `route_point` (`pair_point` for a pair
-route) on a path clear of the other copper and route on from it: a turn
-only picks a side, and the router pulls the route tight again
-(`references/api.md`, route). Run it again after each repair,
+own routes included. Run `layout_clearance.py` after routing and after
+every re-tune, with `clearance.nets` in the checks config set to the nets
+you routed. To repair a finding, end the leg at a `route_point`
+(`pair_point` for a pair route) on a path clear of the other copper and
+route on from it: a turn only picks a side, and the router pulls the route
+tight again (`references/api.md`, route). Run it again after each repair,
 and report each finding's source with it. Write a scorer for anything else
 you are optimizing and run it every batch.
 
