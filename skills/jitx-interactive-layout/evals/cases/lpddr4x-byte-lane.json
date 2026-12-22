@@ -58,7 +58,7 @@
       "check": "judge"
     },
     {
-      "text": "length-matching sections are planned from sketch delay estimates before routing, only on routes whose group the estimate leaves within its error of the bound and never on the longest member, with room no other sketch crosses; margins are then read from issues_all and failures repaired; and each differential pair's P/N skew is handled before its skew against its group",
+      "text": "length-matching sections are planned from sketch delay estimates before routing, only on routes that must gain delay for their group to sit inside the bound by more than the estimate's error, and never on the longest member, with room no other sketch crosses; margins are then read from issues_all and failures repaired; and each differential pair's P/N skew is handled before its skew against its group",
       "check": "judge"
     },
     {

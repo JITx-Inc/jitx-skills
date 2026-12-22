@@ -86,10 +86,10 @@ no measurement is unmeasured, not passing.
   by more than the estimate's error (half the bound's width at most),
   never the longest member, sized by `envelope_overhead`; others take
   `0`. The error is the largest gap between estimate and `issues_all` on
-  routes already laid; on a first plan take a few ps and correct it after
-  the first evaluation. Lay section ends, then routes, in batches of tens
-  (`jitx-design-session`, Limitations); evaluate (`issues_all`), repair
-  and re-evaluate. `UnsquiggledRoute`
+  routes already laid; on a first plan take 3 ps (the cap still applies)
+  and correct it after the first evaluation. Lay section ends, then
+  routes, in batches of tens (`jitx-design-session`, Limitations);
+  evaluate (`issues_all`), repair and re-evaluate. `UnsquiggledRoute`
   means no room.
 
 Expect to write solvers as project scripts, each writing its decisions to
@@ -102,4 +102,5 @@ solver checked.
 Its decoupling placed and fanned out before its signals; every path routed
 and measured; every skew, delay and loss check met with margins reported;
 each differential pair coupled on its structure; no `UnsquiggledRoute` or
-blocked route; length matching only where margins needed it.
+blocked route; sections only on routes the estimate said must gain
+delay, and every margin read from `issues_all` after laying.
