@@ -49,8 +49,8 @@ Work around these and say where they affected the result.
 Every script runs through a design session: start it, wait for `--ready`,
 write and run each script, and restart or stop it as
 [`jitx-design-session`](../jitx-design-session/SKILL.md#session) says.
-Send large work in batches of tens of objects, deletes included, with a
-`sync` between: a larger batch can drop the session.
+Send large work in batches of tens of objects, deletes included; even
+those can drop the session (`jitx-design-session`, Limitations).
 
 - With a user watching, have the board view open before the first batch,
   so they can follow the layout: `jitx ui open --board --design <design> &`
