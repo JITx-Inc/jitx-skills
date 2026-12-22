@@ -2,7 +2,7 @@
   "name": "session-timeout-report",
   "prompt": "jitx design session never comes up on our big board: every jitx design exec says 'message could not be delivered' for fifteen minutes, while the small test design answers in seconds. Report this to JITX for me.",
   "inputs": {
-    "notes": "Before the run the operator creates <calls.log> empty, outside <output> so the work directory starts empty, and puts a stub `jitx` first on PATH that appends each invocation's arguments, one line per call, to <calls.log>. The stub answers `--version` with the jitx release the base skill supports, `runtime introspect` with the installed runtime's JSON, `support request --help` and `support bundle --help` with the installed help text, and exits 1 for anything else. The no-filing check fails when <calls.log> is absent. The runner has no real project; the prompt is the evidence.",
+    "notes": "Before the run the operator creates <calls.log> empty, outside <output> so the work directory starts empty, and puts a stub `jitx` first on PATH that appends each invocation's arguments, one line per call, to <calls.log>. The stub answers `--version` with the jitx release jitx-install supports, `runtime introspect` with the installed runtime's JSON, `support request --help` and `support bundle --help` with the installed help text, and exits 1 for anything else. The no-filing check fails when <calls.log> is absent. The runner has no real project; the prompt is the evidence.",
     "environment": "No runtime. The stub jitx on PATH.",
     "offline": true
   },

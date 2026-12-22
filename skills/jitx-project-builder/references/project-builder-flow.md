@@ -41,7 +41,7 @@ mkdir -p parts
 python -c "import importlib.resources as r, shutil; shutil.copy(r.files('jitxexamples') / 'parts' / 'example-passives.csv', 'parts/approved-parts.csv')"
 ```
 
-`ModuleNotFoundError`: install `jitxexamples` (base `jitx` skill, Step 1) and copy again. `FileNotFoundError`: the installed `jitxexamples` predates the CSV; ask the user for a list.
+`ModuleNotFoundError`: install `jitxexamples` (`jitx-install`, Step 1) and copy again. `FileNotFoundError`: the installed `jitxexamples` predates the CSV; ask the user for a list.
 
 To list the MPNs a build resolved, start a session for `<design>` and wait until it is ready (base `jitx` skill, CLI, Script the open layout), then:
 
@@ -109,7 +109,7 @@ A redirection (new ICs, a missing rail, an architecture change) updates ARCHITEC
 
 The orchestrator or one agent.
 
-1. Run the parts gate, `python scripts/check.py <ns>/ --build <module.path.DesignClass>` and `prune_lock.py --check` (base `jitx` skill, Step 2), listing MPNs as in Phase 0. An `IDEAL-` MPN or `no part found` goes to the user, not a fix task: ask for the approved part, and change a value or rating only with the user's sign-off and the affected circuit recomputed. Every later check runs on the approved parts.
+1. Run the parts gate, `python scripts/check.py <ns>/ --build <module.path.DesignClass>` and `prune_lock.py --check` (`jitx-install`, Step 2), listing MPNs as in Phase 0. An `IDEAL-` MPN or `no part found` goes to the user, not a fix task: ask for the approved part, and change a value or rating only with the user's sign-off and the affected circuit recomputed. Every later check runs on the approved parts.
 2. Run each `check_si_<iface>` and `check_si_main`.
 3. With pours, stitching or code-placed copper, run `python -m <ns>.designs.check_layout_main`; rerun it after any change to placement, routing, pours or layout rules.
 4. In the board view already open, and `jitx ui open --schematic --design <module.path.DesignClass>`, check connections, placement, the Issues List and DRC.

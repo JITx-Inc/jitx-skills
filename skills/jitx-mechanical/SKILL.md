@@ -12,7 +12,7 @@ wants a DXF of a JITX design, or needs STEP models for mechanical review.
 
 ## Setup
 
-Run the base `jitx` skill's setup first. In the project venv, uninstall the old
+Run `jitx-install` first. In the project venv, uninstall the old
 `jitx-mechanical` distribution if installed: it supplies the same command as
 `jitxlib-mechanical`.
 
@@ -21,8 +21,8 @@ pip uninstall -y jitx-mechanical
 ```
 
 Install `jitxlib-mechanical`, and `jitxlib-step` for board STEP export, with the
-commands in the base skill's
-[Supported versions](../jitx/SKILL.md#supported-versions) table. Both come from
+commands in `jitx-install`'s
+[Supported versions](../jitx-install/SKILL.md#supported-versions) table. Both come from
 PyPI. The Python APIs are `jitxlib.mechanical` and `jitxlib.step`.
 
 When regenerating an existing import, remove manual cutout attachments left over

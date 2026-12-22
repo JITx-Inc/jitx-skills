@@ -98,5 +98,4 @@ solver checked.
 Its decoupling placed and fanned out before its signals; every path routed
 and measured; every skew, delay and loss check met with margins reported;
 each differential pair coupled on its structure; no `UnsquiggledRoute` or
-blocked route; length matching only where margins needed it;
-`layout_clearance.py` met on its nets.
+blocked route; length matching only where margins needed it.

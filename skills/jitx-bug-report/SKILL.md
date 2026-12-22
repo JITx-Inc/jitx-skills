@@ -9,7 +9,7 @@ Write a short report, show it to the user, and file it only on their answer.
 
 ## First, rule out the known causes
 
-The skill that owns the failure may already explain it: the base `jitx` skill for builds, the runtime and version mismatches (Running designs, Supported versions); `jitx-interactive-layout` for sessions, blocked routes and lost connections (Session, Limitations); `jitx-code-layout` for copper that did not realize. If its fix works, there is nothing to report. With no project in reach to check, ask the user whether they already checked that the build is current, that the runtime is running at jitx's version, and that the session had finished starting.
+The skill that owns the failure may already explain it: the base `jitx` skill for builds (Running designs); `jitx-install` for the runtime and version mismatches (Runtime, Supported versions); `jitx-interactive-layout` for sessions, blocked routes and lost connections (Session, Limitations); `jitx-code-layout` for copper that did not realize. If its fix works, there is nothing to report. With no project in reach to check, ask the user whether they already checked that the build is current, that the runtime is running at jitx's version, and that the session had finished starting.
 
 ## The report
 

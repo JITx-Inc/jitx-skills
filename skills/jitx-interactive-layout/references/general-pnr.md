@@ -158,7 +158,7 @@ Check: `layout_checks.py` `vias` is `met`.
   part turned so a pad faces away (rotate or mirror it); the part in the
   wrong place (move it).
 
-`scripts/layout_placement.py` works these out from `state.json` before
+[`layout_placement.py`](../../jitx-layout-checks/scripts/layout_placement.py) works these out from `state.json` before
 anything is routed. It runs with the project's Python, needs no session
 and sends nothing: it prints spots and gaps, you send `rd.layout.place`.
 Run `layout_report.py` again after a batch of placements, since it reads
@@ -303,7 +303,7 @@ shapes and still decides overlaps.
 - Leave `width` and `space` to the rules, except at a fine-pitch pad
   narrower than the rule's width across the entry direction: a rule-width
   route there can come back with less than the clearance, unreported by
-  `rd.issues()` (`layout_clearance.py` finds it). Narrow the leg that ends
+  `rd.issues()`. Narrow the leg that ends
   at the pad to the pad's width (`width=` on that `route`, on a `via`
   request's pad stub, or on the last
   leg after a `route_point`), and on a power net keep it within

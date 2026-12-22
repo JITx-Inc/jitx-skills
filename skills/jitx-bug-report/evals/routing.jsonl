@@ -7,5 +7,5 @@
 {"intent": "request a feature: let update_control set the polarity instead of swapping it", "expected_skill": "jitx-bug-report"}
 {"intent": "send JITX support a diagnostics bundle of this project", "expected_skill": "jitx-bug-report"}
 {"intent": "jitx design session crashes with a traceback inside jitx every time I open this design, after a rebuild and a runtime restart", "expected_skill": "jitx-bug-report", "ambiguous_with": ["jitx-interactive-layout"]}
-{"intent": "my jitx find says import failed, ModuleNotFoundError", "expected_skill": "jitx"}
+{"intent": "my jitx find says import failed, ModuleNotFoundError", "expected_skill": "jitx-install", "ambiguous_with": ["jitx"]}
 {"intent": "my rd.layout.via request came back blocked, find a free spot and move it", "expected_skill": "jitx-interactive-layout"}

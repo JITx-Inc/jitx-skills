@@ -48,7 +48,7 @@ prints those queries and exits 1. Build first, then rerun.
 
 The keys a run claimed are read from `jitxlib.parts.resolver._active`, a private
 name, checked on the jitxlib-parts release in `CHECKED_ON`; bump it with the
-base skill's version table after re-checking. Another version prints a warning;
+`jitx-install` version table after re-checking. Another version prints a warning;
 if the name is gone, this exits 2 rather than guess.
 
 Exit codes: 0 listed, checked clean, or removed; 1 the lock does not match the
