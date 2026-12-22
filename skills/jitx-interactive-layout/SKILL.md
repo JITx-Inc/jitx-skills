@@ -206,18 +206,18 @@ python <skill>/scripts/layout_placement.py audit   # no session: placement from 
 | `pair_sides` (`-f pair_sides`) | each pair insertion's sides from its legs' copper: `sides_right`, `swapped`, `legs_missing`, `undetermined` (with a reason); the insertion's position and its legs' ends (`references/api.md`, Differential pairs, for what to do) |
 | `circuitousness`, `loops`, `decap_vias`, `power`, `power_paths` | placement and routing quality (`references/general-pnr.md`) |
 | `issues_all` | every constraint result with its margin, and the issue groups met and not met by category; SI passes or fails here, never on your own estimates (`references/si-pnr.md`) |
-| `layout_clearance.py` | each checked route against other nets' routes, vias, pads, control points, copper shapes and pour fills on its layer, at the clearance the runtime resolves for each pair; each spot closer than that, worst first, with the rule or routing structure that sets it; those under 1 um short apart, as `router_rounding`; net names that match no route (`unmatched`) |
+| `layout_clearance.py` | each checked route against other nets' routes, vias, pads, control points, copper shapes and pour fills on its layer, at the clearance the runtime resolves for each pair; each spot closer than that, worst first, with the rule or routing structure that sets it; those under 1 um short apart, as `router_rounding`; net names that match no route (`unrouted` when the net exists, else `unmatched`) |
 
 `rd.issues()` does not report clearance, and the router can lay a trace
 closer to other copper than the clearance in force, between two of your
 own routes included. Run `layout_clearance.py` after routing and after
 every re-tune, with `clearance.nets` in the checks config set to the nets
-you routed. To repair a finding, end the leg at a `route_point` on a path
-clear of the other copper and route on from it: a turn only picks a side,
-and the router pulls the route tight again (`references/api.md`, route).
-Run it again after each repair, and report each finding's source with it.
-Write a scorer for anything else you are optimizing and run it every
-batch.
+you routed. To repair a finding, end the leg at a `route_point`
+(`pair_point` for a pair route) on a path clear of the other copper and
+route on from it: a turn only picks a side, and the router pulls the route
+tight again (`references/api.md`, route). Run it again after each repair,
+and report each finding's source with it. Write a scorer for anything else
+you are optimizing and run it every batch.
 
 ## Build
 
@@ -286,8 +286,8 @@ Python, and `jitx-code-layout` covers reading it. Answer each:
   SI designs every skew, delay and loss check met with margins, and every
   differential pair coupled on its structure.
 - `layout_clearance.py` met on the nets you routed; a met issues report is
-  not a clearance check. Report `router_rounding` entries the router will
-  not move as router findings; they do not block done.
+  not a clearance check. Report each `router_rounding` entry as a router
+  finding; they do not block done.
 - No overlapping parts; each pour one piece.
 - Report shortfalls first. Do not say done while anything the user asked
   for is unrouted, unmeasured or failing; say what is left and what blocks

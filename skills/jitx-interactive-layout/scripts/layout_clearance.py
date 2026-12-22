@@ -17,11 +17,13 @@ a short summary. Millimetres, board-absolute:
 
 ``nets`` names the nets whose routes are checked: exactly, or by a prefix
 ending in ``*``. Without it every route is checked. A name that matches no
-route is listed in ``unmatched``. Each checked route is measured against
+route is listed in ``unrouted`` with the nets it names when it matches the
+net of a pad or via, and in ``unmatched`` when it matches no net. Each checked route is measured against
 the other nets' copper on its layer: other routes' traces, vias, pads,
 control-point copper, copper shapes and pour fills (``OverlappableCopper``
 is left out: the router ignores it). A route whose traces carry no net
-takes the net at its ends (a coupled pair route, both legs' nets). A via,
+takes the nets at its ends (a coupled pair route, both legs' nets); one
+with no net there either is listed in ``unread``. A via,
 pad, copper shape or route with no net counts as another net, except a via
 a route ends on, which takes the route's net. The objects a route ends on
 are never measured against it.
@@ -35,10 +37,13 @@ route and each piece of other copper within the search distance, the script
 asks the runtime for the clearance in force between the two objects
 (``rd.layout.constraints`` with a ``ConstraintQuery``), the value its rules,
 routing structures and fab rules resolve to. The search distance is the
-largest clearance the design declares (its clearance rules, the fab rules'
-``min_copper_copper_space`` and the substrate structures' layer clearances)
-plus ``SEARCH_MARGIN_MM``, or ``search_mm`` from the config when that is
-larger. ``widest_clearance_mm`` is the largest clearance the runtime
+largest clearance the design declares plus ``SEARCH_MARGIN_MM``, or
+``search_mm`` from the config when that is larger. The declared clearances
+are its clearance rules, the fab rules' ``min_copper_copper_space``, the
+layer and neck-down clearances of the structures the substrate defines and
+its rules and signal constraints apply, and code routes' ``trace_space``.
+A ``space=`` given on a request cannot be read back from the session: set
+``search_mm`` to at least that. ``widest_clearance_mm`` is the largest clearance the runtime
 returned; when it reaches the search distance, wider copper may have been
 missed, ``search_too_small`` is true and ``met`` is false: raise
 ``search_mm`` and run again.
@@ -59,19 +64,23 @@ route, its net, the other object, its kind and net, the layer, the gap, the
 clearance, how far short in micrometres, whether an arc is involved, the
 spot, and ``source``: where the clearance comes from. ``design_rule`` names
 the clearance rule whose value it is (its name, priority and the source
-line that declared it). ``routing_structure`` names the structures the
-runtime applies to either object whose clearance on that layer is the one
-in force, with the clearance rules that apply listed beside them, so a
-finding can say whether the gap breaks a rule too or only the structure.
-``unattributed`` is anything else, such as a fab rule. ``router_rounding``
+line that declared it). ``routing_structure`` names the structures a design
+rule applies to either object whose clearance on that layer is the one in
+force, with the clearance rules that apply listed beside them, so a finding
+can say whether the gap breaks a rule too or only the structure. The
+runtime reports the rules it applies and not the signal constraints, so a
+structure applied through a signal constraint (``ConstrainDiffPair``'s
+``structure()``, a ``jitx.si`` ``RoutingStructureConstraint``) reads
+``unattributed``, as does a fab rule. ``router_rounding``
 lists the pairs short by less than ``ROUNDING_MM`` in the same form; they do
 not make ``met`` false. A gap short by ``RESOLUTION_MM`` or less is at the
 clearance and is not listed.
 
-``unmeasured`` lists pairs the runtime resolved no clearance for, and
-``unread`` routes whose copper the script cannot read. ``met`` is true only
-when at least one route was checked and ``findings``, ``unmeasured``,
-``unread`` and ``unmatched`` are empty and ``search_too_small`` is false.
+``unmeasured`` lists pairs the runtime resolved no clearance for, or whose
+objects it cannot be asked about, and ``unread`` routes whose copper or net
+the script cannot read. ``met`` is true only when at least one route was
+checked and ``findings``, ``unmeasured``, ``unread``, ``unrouted`` and
+``unmatched`` are empty and ``search_too_small`` is false.
 
 On a multi-stackup design, the layers of pads and vias are resolved at
 their locations; a pad or via whose layers do not resolve stops the script
@@ -93,6 +102,7 @@ from jitx.constraints import (
     BinaryDesignConstraint,
     Clearance,
     RoutingStructureConstraint,
+    UnaryDesignConstraint,
 )
 from jitx.controlpoint import ControlPoint
 from jitx.copper import Copper, Pour
@@ -107,7 +117,13 @@ from jitx.run.layout import RequestRejected
 from jitx.shapes import Shape
 from jitx.shapes.primitive import Arc, ArcPolyline, Circle, PolygonSet, Polyline
 from jitx.shapes.shapely import ShapelyGeometry
-from jitx.si import ConstrainDiffPair, DifferentialRoutingStructure, RoutingStructure
+from jitx.si import (
+    ConstrainDiffPair,
+    DifferentialRoutingStructure,
+    DifferentialRoutingStructureConstraint,
+    RoutingStructure,
+)
+from jitx.si import RoutingStructureConstraint as SignalStructureConstraint
 from jitx.via import Via, ViaDiameter
 from shapely.geometry import LineString
 from shapely.geometry import Point as ShapelyPoint
@@ -198,10 +214,11 @@ class _Item:
     ends: frozenset[int] = frozenset()
     """For a route: the objects it ends on, by identity."""
     legs: frozenset[int] = frozenset()
-    """For a pair route whose traces have no net: its pair's two legs."""
+    """For a route whose traces have no net: the nets at its ends."""
 
     def nets(self) -> frozenset[int]:
-        """The net this copper is on, or a pair route's legs."""
+        """The net this copper is on, or the nets at a net-less route's
+        ends."""
         return frozenset((self.net,)) if self.net is not None else self.legs
 
     def footprint(self) -> BaseGeometry:
@@ -579,7 +596,7 @@ class _Board:
                 legs: frozenset[int] = frozenset()
                 if net is None and len(around) == 1:
                     net, name = next(iter(around.items()))
-                elif net is None and frozenset(around) in self.legs:
+                elif net is None and len(around) >= 2:
                     legs = frozenset(around)
                     name = "|".join(sorted(str(n) for n in around.values()))
                 if net is not None:
@@ -758,7 +775,8 @@ class _Board:
 
 def _ask(rd: Any, queries: list[Any]) -> tuple[list[Any], dict[int, str]]:
     """The runtime's ``ResolvedConstraints`` for each query, None where it
-    refused, with the reason by query index."""
+    refused or the query could not be sent, with the reason by query
+    index."""
     out: list[Any] = [None] * len(queries)
     refused: dict[int, str] = {}
     todo = list(range(len(queries)))
@@ -778,6 +796,21 @@ def _ask(rd: Any, queries: list[Any]) -> tuple[list[Any], dict[int, str]]:
                 for i in todo:
                     refused[i] = "not asked: too many refusals"
                 break
+            continue
+        except (ValueError, TypeError) as e:
+            # Raised while the request is built, before it is sent: an
+            # object the runtime has no ID for, or one a query cannot take.
+            # Ask one at a time to find which.
+            if len(chunk) == 1:
+                refused[chunk[0]] = f"not asked: {e}"
+                todo = todo[1:]
+                continue
+            for i in chunk:
+                one, why = _ask(rd, [queries[i]])
+                out[i] = one[0]
+                if 0 in why:
+                    refused[i] = why[0]
+            todo = todo[len(chunk) :]
             continue
         for i, ans in zip(chunk, answers, strict=True):
             out[i] = ans
@@ -804,10 +837,25 @@ def _layer_index(rd: Any, ref: Any) -> int | None:
         return None
 
 
+def _design_structures(rd: Any) -> list[Any]:
+    """The routing structures the design defines or applies: the
+    substrate's, those its rules apply, and those its signal constraints
+    apply."""
+    found: list[Any] = []
+    sub = rd.root.substrate
+    for kind in (RoutingStructure, DifferentialRoutingStructure):
+        found += list(extract(sub, kind))
+    for _, rule in visit(rd.root, UnaryDesignConstraint, transform=None):
+        if rule.routing_structure_constraint is not None:
+            found.append(rule.routing_structure_constraint.routing_structure)
+    for kind in (SignalStructureConstraint, DifferentialRoutingStructureConstraint):
+        for _, sc in visit(rd.root, kind, transform=None):
+            found.append(sc.structure)
+    return found
+
+
 def _declared(rd: Any) -> float:
-    """The largest clearance the design declares: its clearance rules, the
-    fab rules' copper-to-copper space and the substrate structures' layer
-    clearances."""
+    """The largest clearance the design declares (module docstring)."""
     values = [0.0]
     for _, rule in visit(rd.root, BinaryDesignConstraint, transform=None):
         if rule.clearance_constraint is not None:
@@ -816,12 +864,18 @@ def _declared(rd: Any) -> float:
     space = getattr(getattr(sub, "constraints", None), "min_copper_copper_space", None)
     if space is not None:
         values.append(float(space))
-    for kind in (RoutingStructure, DifferentialRoutingStructure):
-        for rs in extract(sub, kind):
-            for la in rs.layers.values():
-                value = getattr(la, "clearance", None)
+    for rs in _design_structures(rd):
+        for la in rs.layers.values():
+            for value in (
+                getattr(la, "clearance", None),
+                getattr(getattr(la, "neck_down", None), "clearance", None),
+            ):
                 if value is not None:
                     values.append(float(value))
+    for _, route in rd.query(Route):
+        space = getattr(route.config, "trace_space", None)
+        if space is not None:
+            values.append(float(space))
     return max(values)
 
 
@@ -904,22 +958,35 @@ def measure(
         for i, it in enumerate(board.items)
         if it.kind == "route" and (not patterns or _named(it.net_name, patterns))
     ]
-    unmatched = [
-        p
-        for p in patterns
-        if not any(
-            it.kind == "route" and _named(it.net_name, [p]) for it in board.items
-        )
-    ]
-    unread = [
-        {
-            "route": board.items[i].key,
-            "net": board.items[i].net_name,
-            "reason": "its copper is a polygon, not a trace",
-        }
-        for i in routes
-        if not board.items[i].prims
-    ]
+    # Nets on pads and vias: a pattern that matches one of them but no
+    # route names an unrouted net.
+    pad_nets = sorted(
+        {it.net_name for it in board.items if it.kind in ("pad", "via")} - {None},
+        key=str,
+    )
+    unrouted: list[dict[str, Any]] = []
+    unmatched: list[str] = []
+    for p in patterns:
+        if any(it.kind == "route" and _named(it.net_name, [p]) for it in board.items):
+            continue
+        named = [n for n in pad_nets if _named(n, [p])]
+        if named:
+            unrouted.append({"pattern": p, "nets": named})
+        else:
+            unmatched.append(p)
+    unread: list[dict[str, Any]] = []
+    seen: set[int] = set()
+    for i, it in enumerate(board.items):
+        if it.kind != "route" or id(it.obj) in seen:
+            continue
+        if not it.nets():
+            reason = "its net does not resolve, from its traces or its ends"
+        elif i in routes and not it.prims:
+            reason = "its copper is a polygon, not a trace"
+        else:
+            continue
+        seen.add(id(it.obj))
+        unread.append({"route": it.key, "net": it.net_name, "reason": reason})
     subjects = [i for i in routes if board.items[i].prims]
     layers = sorted({board.items[i].layer for i in subjects})
     per_layer: dict[int, list[int]] = {}
@@ -1023,6 +1090,7 @@ def measure(
     return {
         "nets": patterns or "all routes",
         "unmatched": unmatched,
+        "unrouted": unrouted,
         "layers": layers,
         "routes_checked": len({id(board.items[i].obj) for i in subjects}),
         "pairs_measured": len(pairs),
@@ -1040,6 +1108,7 @@ def measure(
         and not unmeasured
         and not unread
         and not unmatched
+        and not unrouted
         and not too_small,
     }
 
@@ -1071,6 +1140,7 @@ def _run(rd: Any, config: dict[str, Any]) -> dict[str, Any]:
         "unmeasured": len(result["unmeasured"]),
         "unread": len(result["unread"]),
         "unmatched": result["unmatched"],
+        "unrouted": result["unrouted"],
         "pair_legs_not_measured": len(result["pair_legs_not_measured"]),
         "routes_checked": result["routes_checked"],
         "pairs_measured": result["pairs_measured"],
