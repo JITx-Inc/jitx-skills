@@ -12,7 +12,7 @@ wants a DXF of a JITX design, or needs STEP models for mechanical review.
 
 ## Setup
 
-Run `jitx-install` first. In the project venv, uninstall the old
+Invoke the base `jitx` skill and, for setup, `jitx-install` first. In the project venv, uninstall the old
 `jitx-mechanical` distribution if installed: it supplies the same command as
 `jitxlib-mechanical`.
 

@@ -17,6 +17,7 @@ SKILLS = [
     "jitx-circuit-builder",
     "jitx-substrate-modeler",
     "jitx-code-layout",
+    "jitx-design-session",
     "jitx-interactive-layout",
     "jitx-layout-checks",
     "jitx-layout-constraints",

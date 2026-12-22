@@ -1,6 +1,6 @@
 ---
 name: jitx-layout-checks
-description: "Use when the user asks to check a layout in a live JITX design session, or before calling a place-and-route batch or a layout done: read the open layout back and check it with the bundled scripts through jitx design exec. Covers layout_report.py (route status, blocked routes, ideal and unplaced parts, what changed since the last report, the issues report with skew, delay and loss margins), layout_checks.py (connectivity of plain nets, vias, parts past the board edge or overlapping, pin selection, pad exits, pair insertion sides, power paths, loops), layout_placement.py (placement audit and legal spots) and the sanity pass. Placing, routing and repairing in the open layout belong to jitx-interactive-layout; realized geometry of a code layout to jitx-code-layout; whether a design rule applied to jitx-layout-constraints; a constraint that does not measure to jitx-interconnect-constraints."
+description: "Use when the user asks to check a layout in a live JITX design session, or before calling a place-and-route batch or a layout done: read the open layout back and check it with the bundled scripts through jitx design exec. Covers layout_report.py (route status, blocked routes, ideal and unplaced parts, what changed since the last report, the issues report with skew, delay and loss margins), layout_checks.py (connectivity of plain nets, vias, parts past the board edge or overlapping, pin selection, pad exits, pair insertion sides, power paths, loops), layout_placement.py (placement audit) and the sanity pass. Placing, routing and repairing in the open layout belong to jitx-interactive-layout; realized geometry of a code layout to jitx-code-layout; whether a design rule applied to jitx-layout-constraints; a constraint that does not measure to jitx-interconnect-constraints."
 ---
 
 # JITX Layout Checks
@@ -9,7 +9,7 @@ Read the open layout of a live design back and check it: after every batch
 of layout requests, after every re-tune, after the user edits the layout,
 and before calling a layout done. The scripts run through `jitx design exec`
 in a design session; starting, waiting for and stopping one is
-[`jitx-interactive-layout`](../jitx-interactive-layout/SKILL.md#session), and so is every repair. `<skill>` below
+[`jitx-design-session`](../jitx-design-session/SKILL.md#session), and every repair is `jitx-interactive-layout`. `<skill>` below
 is this skill's directory. The scripts write their JSON, and read the checks
 config `checks-config.json`, under `.jitx/interactive-layout/` in the
 project.
@@ -49,7 +49,7 @@ python <skill>/scripts/layout_placement.py audit   # no session: placement from 
 
 ## Sanity pass
 
-Before calling a build or an edit done, look at the board the way a
+Before calling a layout build or an edit (`jitx-interactive-layout`) done, look at the board the way a
 reviewer would. Draw it if that helps: the realized geometry (courtyards,
 pads, route copper, vias, pour fills, the board outline) is readable from
 Python, and `jitx-code-layout` covers reading it. Answer each:

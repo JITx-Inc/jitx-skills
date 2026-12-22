@@ -7,7 +7,7 @@ both from the source.
 
 Timing, skew, delay and loss bounds are constraints on the signals in the
 design's code, and their results come from `rd.issues()`
-(`layout_report.py -f issues_all`, every result with its `margin`). Your own
+([`layout_report.py`](../../jitx-layout-checks/scripts/layout_report.py) `-f issues_all`, every result with its `margin`). Your own
 delay estimates guide the routing; the issue margins decide pass or fail.
 A bound the design states nowhere in code is not checked: say so, hand it
 to `jitx-interconnect-constraints`, and route to it meanwhile. A group with
@@ -73,7 +73,7 @@ no measurement is unmeasured, not passing.
   so as a failure with what blocked it. Matching corrects P/N skew before
   group skew, so keep the pad-to-insertion legs equal. An assignment
   re-solve does not track insertion invert state, and `invert` cannot be
-  read back: run `layout_checks.py -f pair_sides` and act on each row as
+  read back: run [`layout_checks.py`](../../jitx-layout-checks/scripts/layout_checks.py) `-f pair_sides` and act on each row as
   `api.md` (Differential pairs) says for its state.
 - Vias by the via plan (`general-pnr.md`): each signal's vias next to its
   end pads, the same transitions for every signal of a group.

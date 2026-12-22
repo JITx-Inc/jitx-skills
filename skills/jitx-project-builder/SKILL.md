@@ -5,7 +5,7 @@ description: "Complete-board workflow for JITX: turn board requirements into a b
 
 # JITX Project Builder
 
-Requirements in, a verified board out, built by sub-agents under phase gates. Run `jitx-install` first.
+Requirements in, a verified board out, built by sub-agents under phase gates. Invoke the base `jitx` skill and, for setup, `jitx-install` first.
 
 ## First: Pick the Workflow Tier
 

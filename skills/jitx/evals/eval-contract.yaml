@@ -1,10 +1,10 @@
 # Eval contract for the base jitx skill.
-# The skill's own work is the environment, the CLI, builds and reading a design
+# The skill's own work is the CLI, builds and reading a design
 # back. Its answers are judged on whether they match what the installed CLI and
 # runtime do, and whether the check they give the user can fail when the design
 # is wrong.
 goal: |
-  An engineer asks how to set up, build, run or inspect a JITX design (a CI
+  An engineer asks how to build, run or inspect a JITX design (a CI
   build, a runtime that will not start, a question about what a build wrote or
   whether a change landed) and gets back an answer they can act on in their own
   project: commands, paths and code that the installed jitx CLI and runtime

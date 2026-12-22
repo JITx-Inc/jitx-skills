@@ -141,6 +141,16 @@ Example triggers:
 - "Create a net tie between AGND and DGND"
 - "Route the BGA escape lanes from code"
 
+### jitx-design-session
+
+Run Python against a live design with `jitx design session` and `jitx design exec`: start the session with its pid on file, wait for `--ready`, write scripts that keep the session answering, and restart or stop it without touching another design's session.
+
+Example triggers:
+
+- "Start a design session for my board"
+- "jitx design exec fails with message could not be delivered"
+- "Restart the stuck design session"
+
 ### jitx-interactive-layout
 
 Place and route in the open board layout from scripts run through `jitx design session` and `jitx design exec`. Placements, routes, vias, pair insertions and hull pours made this way stay editable in the board editor. Each batch is checked with `jitx-layout-checks`.
@@ -258,6 +268,7 @@ jitx-skills/
 │   ├── jitx-circuit-builder/
 │   ├── jitx-substrate-modeler/
 │   ├── jitx-code-layout/
+│   ├── jitx-design-session/
 │   ├── jitx-interactive-layout/
 │   ├── jitx-layout-checks/
 │   │   └── scripts/                  # layout_report.py, layout_checks.py, layout_placement.py

@@ -5,7 +5,7 @@ description: "Install and set up JITX for Python PCB design: the supported versi
 
 # JITX install
 
-Set up here before any other JITX skill: they assume a working runtime and the versions below. The CLI, builds, viewers and code rules are the base `jitx` skill.
+Set up here before any other JITX skill: they assume a working runtime and the versions below. Invoke the base `jitx` skill as well: its code rules hold for every JITX skill, and it owns the CLI, builds and viewers.
 
 ## Supported versions
 

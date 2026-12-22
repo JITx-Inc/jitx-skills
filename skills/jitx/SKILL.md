@@ -1,6 +1,6 @@
 ---
 name: jitx
-description: "Base skill for JITX Python PCB design: the jitx CLI and runtime commands, builds, viewers, exports, code quality (ruff, pyright, type annotations, check.py, grep gates), and design introspection (jitx.inspect, jitx.query, runtime submit). Use to build or find a design, run the runtime, open the viewer, fix a build error, or query a design from Python. Route install, setup, auth and versions to jitx-install, a whole board to jitx-project-builder, code self-review to jitx-code-review, components to jitx-component-modeler, wiring and passives to jitx-circuit-builder, stackups to jitx-substrate-modeler, layout in code and realized-geometry checks to jitx-code-layout, open-layout place and route to jitx-interactive-layout, checking a live layout to jitx-layout-checks, design rules, stitching, fencing and routing structures by tag to jitx-layout-constraints, SI constraints to jitx-interconnect-constraints, pin flexibility to jitx-pin-assignment, mechanical CAD to jitx-mechanical, and JLCPCB to jitx-jlcpcb."
+description: "Base skill for JITX Python PCB design: the jitx CLI and runtime commands, builds, viewers, exports, code quality (ruff, pyright, annotations, check.py, grep gates), and design introspection (jitx.inspect, jitx.query, runtime submit). Use to build or find a design, run the runtime, open the viewer, fix a build error, or query a design. Route install, setup, auth and versions to jitx-install, design sessions to jitx-design-session, a whole board to jitx-project-builder, code self-review to jitx-code-review, components to jitx-component-modeler, wiring and passives to jitx-circuit-builder, stackups to jitx-substrate-modeler, code layout and realized geometry to jitx-code-layout, open-layout place and route to jitx-interactive-layout, checking a live layout to jitx-layout-checks, design rules, stitching, fencing, structures by tag to jitx-layout-constraints, SI constraints to jitx-interconnect-constraints, pin flexibility to jitx-pin-assignment, mechanical CAD to jitx-mechanical, and JLCPCB to jitx-jlcpcb."
 ---
 
 # JITX
@@ -18,7 +18,7 @@ Commands are bash (Windows PowerShell forms: `jitx-install` [Supported versions]
 | Runtime | `jitx runtime start --background`, `status`, `stop`, `introspect`, `cleanup` (leaked runtimes; reports unless `--kill`) |
 | Viewers | `jitx ui open --board` / `--schematic` `[--design <module.path.DesignClass>]` |
 | Export | `jitx design export <plugin> <module.path.DesignClass>` |
-| Script the open layout | `jitx design session <design> > .jitx/<design>.log 2>&1 & echo $! > .jitx/<design>.pid` on one command line, then `jitx design session --ready <design>` under a time limit sized to the load (`ready: True` once scripts can run), then `jitx design exec <design> script.py` (runs `main(design)`; paths start `root.`). On a traceback, report what `.jitx/<design>.log` says. End with `jitx design session --stop <design>`. `ready: False` or a passed limit (the session may still be loading), `--stop`'s result and restarting: `jitx-interactive-layout` (Session) |
+| Script the open layout | `jitx design session <design> > .jitx/<design>.log 2>&1 & echo $! > .jitx/<design>.pid` on one command line, then `jitx design session --ready <design>` under a time limit sized to the load (`ready: True` once scripts can run), then `jitx design exec <design> script.py` (runs `main(design)`; paths start `root.`). On a traceback, report what `.jitx/<design>.log` says. End with `jitx design session --stop <design>`. `ready: False` or a passed limit (the session may still be loading), `--stop`'s result and restarting: [`jitx-design-session`](../jitx-design-session/SKILL.md#session) |
 | Dependencies | `jitx project dependencies check` |
 | Support | `jitx support bundle` builds a diagnostics bundle and uploads it only with `--submit`; `jitx support request` sends the report text to JITX. Ask first. A failure no skill explains: `jitx-bug-report` |
 
@@ -108,6 +108,7 @@ Invoke it before writing that code.
 | Wiring, nets, typed ports and bundles, hierarchy, placement, passives | `jitx-circuit-builder` |
 | Stackup, materials, vias, routing structures, fab rules | `jitx-substrate-modeler` |
 | Pours, copper, shapes, code placement, code-placed vias and routes, realized-geometry checks | `jitx-code-layout` |
+| Run a design session: start, `--ready`, `exec` scripts that keep it answering, restart, stop | `jitx-design-session` |
 | Place and route in the open layout from scripts (session and exec), editable in the board editor | `jitx-interactive-layout` |
 | Check a live layout: route status, connectivity, issues and margins, placement audit | `jitx-layout-checks` |
 | Design rules, clearances, classes of nets by tag, power widths, pour and relief rules, stitching and fencing, routing structures applied by tag, fanout step-down | `jitx-layout-constraints` |

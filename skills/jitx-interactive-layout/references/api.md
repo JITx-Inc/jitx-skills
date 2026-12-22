@@ -121,7 +121,7 @@ via(definition, origin_pad, (x, y), layer, *, turns=None, force=False,
 
 - `definition`: a `Via` subclass from the substrate, an instance, or its
   name. Find the definitions with `typeof(rd.root.substrate).__mro__` and the
-  nested `Via` subclasses in each class's `__dict__`; `layout_report.py`
+  nested `Via` subclasses in each class's `__dict__`; [`layout_report.py`](../../jitx-layout-checks/scripts/layout_report.py)
   lists them in `state.json`.
 - Joined to `origin_pad` by a route on `layer`; `width` and `space` apply
   to that route, as for `route`. Set `width` at a fine-pitch pad (see
@@ -187,7 +187,7 @@ pair_point(origin_control, (x, y), rotation, layer, *, turns=None,
 - Invert is spatial: nothing stores it. Do not read `control_point.invert`
   to check polarity (after the session recaptures, a swapped insertion
   reads False), and route status does not show a swap: both legs stay
-  routed. Run `layout_checks.py -f pair_sides`. It decides only when both
+  routed. Run [`layout_checks.py`](../../jitx-layout-checks/scripts/layout_checks.py) `-f pair_sides`. It decides only when both
   legs' far ends lie behind the insertion and neither lies in the other
   leg's path; there `swapped` means the straight lines from each far end to
   its end at the insertion cross. Each row gives the insertion's key,
@@ -409,5 +409,5 @@ def main(rd) -> dict:
 - `rd.root.board.shape`, `rd.root.substrate.stackup.conductors`.
 
 The link containers and their names are jitx internals and can change
-between releases. Read them through `layout_report.py` or `rd.query` rather
+between releases. Read them through [`layout_report.py`](../../jitx-layout-checks/scripts/layout_report.py) or `rd.query` rather
 than by attribute in your own scripts.

@@ -61,6 +61,3 @@ Signal-integrity issues carry `measured_range`, `acceptable_range` (low,
 high) and `satisfied`. `layout_report.py` converts them to picoseconds or dB
 and adds `margin`: the distance from the measured range to the nearest
 acceptable bound, negative when outside.
-
-No issue type reports a plain net, outside any topology, that has no route.
-Check those yourself.

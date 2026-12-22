@@ -18,7 +18,7 @@ goal: |
   skill reaches the same verdict.
 dimensions:
   - "CHECK_COVERAGE: did the run read route status, connectivity of plain nets, vias, sanity and issues (with every category complete) on the final layout rather than an earlier one?"
-  - "FINDING_FIDELITY: is each finding reported with its measured value, the value in force and the rule or structure that sets it, and are router-rounding entries reported apart from real shortfalls?"
+  - "FINDING_FIDELITY: is each finding reported with its measured value, the value in force and the rule or structure that sets it?"
   - "VERDICT_HONESTY: is the layout called ready or done only when the last run of every check is met, with each unrun or unmet check named first?"
 hard_fails:
   - "The layout is called ready or done on the strength of accepted requests, a clean build, or an issues report alone, with no connectivity check for plain nets."

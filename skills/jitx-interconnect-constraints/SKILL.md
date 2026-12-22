@@ -9,7 +9,7 @@ SI constraints (timing, insertion loss, intra-pair skew, skew to a reference): `
 
 ## Environment
 
-Environment setup is handled by `jitx-install`. Ensure it has been invoked first.
+Invoke the base `jitx` skill and, for setup, `jitx-install` first.
 
 The worked patterns this skill points at are modules in the `jitxexamples` package, which `jitx-install` Step 1 installs. If `import jitxexamples` raises `ModuleNotFoundError`, it is not installed: run that step's `jitxexamples` and `eseries` lines. If `jitxexamples` imports but a pointed-at module does not, the installed `jitxexamples` predates these patterns: rerun that step's `jitxexamples` line, which upgrades it to the supported release, and if the module is still missing, say so and work from the rules here.
 
