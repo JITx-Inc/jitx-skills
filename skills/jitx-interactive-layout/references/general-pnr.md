@@ -306,7 +306,8 @@ shapes and still decides overlaps.
   that ends at the pad to the pad's width (`width=` on that `route`, on a
   `via` request's pad stub, or on the last leg after a `route_point`), and
   on a power net keep it within `neck_down_mm`. Report a route the runtime
-  lays closer than the clearance in force with `jitx-bug-report`.
+  lays closer than the clearance in force from a legal sketch (`api.md`,
+  `route`) with `jitx-bug-report`.
 - A route can keep a stale detour after its parts move: delete, sync,
   reroute. A via moves with the pad it was routed from.
 
