@@ -77,16 +77,16 @@ no measurement is unmeasured, not passing.
   `api.md` (Differential pairs) says for its state.
 - Vias by the via plan (`general-pnr.md`): each signal's vias next to its
   end pads, the same transitions for every signal of a group.
-- Each group within about 5 ps of its bound from the route paths alone
-  (layer and `turns` from a path solver), then length matching only where
-  margins need it. `envelope_overhead` on `route` or `modify` sets the
-  serpentine width (`0` disables matching, None takes the constraints);
-  plan where each serpentine goes before routing neighbours into it.
-  `UnsquiggledRoute` means no room for it. Route every line with
-  `envelope_overhead=0`, read the margins (`issues_all`), then `modify`
-  the envelope on only the routes that need one, a few per `exec`, each
-  followed by a bounded `sync` and a read-back: meandering many routes at
-  once can drop the session.
+- Length matching planned in sketches. Before routing, estimate each
+  route's delay from its sketch: the path the router will pull tight, not
+  the sketch polyline, at each layer's delay, plus via and pin models.
+  Give a section (a straight route between two `route_point`s,
+  `pair_point`s for a pair, with room beside it) only to routes whose
+  estimate leaves a group outside its bound; size its `envelope_overhead`
+  (`0` disables matching) for the delay it must add. Send the section ends
+  in one batch, every route and envelope in the next, evaluate once
+  (`issues_all`, `layout_clearance.py`), and repair only what failed.
+  `UnsquiggledRoute` means no room for it.
 
 Expect to write solvers as project scripts, each writing its decisions to
 a file: pin assignment, via breakout, route paths. `UnassignedPin` lists

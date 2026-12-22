@@ -58,8 +58,9 @@ Work around these and say where they affected the result.
   connection to the runtime (Session, below): a batch of a thousand or
   more deletes can do this. Send large work in batches of tens of
   objects, deletes included, with a `sync` between.
-- Length matching can stall it the same way when many routes meander at
-  once; `references/si-pnr.md` gives the order that avoids it.
+- Meandering, or deleting among many routes, can drop it even in small
+  batches. The runtime keeps the batch: restart, then read back before
+  resending.
 
 ## Session
 
@@ -210,12 +211,12 @@ python <skill>/scripts/layout_placement.py audit   # no session: placement from 
 
 `rd.issues()` does not report clearance, and the router can lay a trace
 closer to other copper than the clearance in force, between two of your
-own routes included. Run `layout_clearance.py` after routing and after
-every re-tune, with `clearance.nets` in the checks config set to the nets
-you routed. To repair a finding, end the leg at a `route_point`
-(`pair_point` for a pair route) on a path clear of the other copper and
-route on from it: a turn only picks a side, and the router pulls the route
-tight again (`references/api.md`, route). Run it again after each repair,
+own routes included. Run `layout_clearance.py` after routing, with
+`clearance.nets` in the checks config set to the nets you routed. To
+repair a finding, end the leg at a `route_point` (`pair_point` for a pair
+route) on a path clear of the other copper and route on from it: a turn
+only picks a side, and the router pulls the route tight again
+(`references/api.md`, route). Run it again after each repair,
 and report each finding's source with it. Write a scorer for anything else
 you are optimizing and run it every batch.
 
