@@ -22,8 +22,9 @@ net of a pad or via, and in ``unmatched`` when it matches no net. Each checked r
 the other nets' copper on its layer: other routes' traces, vias, pads,
 control-point copper, copper shapes and pour fills (``OverlappableCopper``
 is left out: the router ignores it). A route whose traces carry no net
-takes the nets at its ends (a coupled pair route, both legs' nets); one
-with no net there either is listed in ``unread``. A via,
+takes the net at its ends when they carry one, or both legs' nets when it
+is a coupled pair route (two traces, two nets at its ends); any other is
+listed in ``unread``. A via,
 pad, copper shape or route with no net counts as another net, except a via
 a route ends on, which takes the route's net. The objects a route ends on
 are never measured against it.
@@ -596,7 +597,7 @@ class _Board:
                 legs: frozenset[int] = frozenset()
                 if net is None and len(around) == 1:
                     net, name = next(iter(around.items()))
-                elif net is None and len(around) >= 2:
+                elif net is None and len(route.traces or []) == 2 and len(around) == 2:
                     legs = frozenset(around)
                     name = "|".join(sorted(str(n) for n in around.values()))
                 if net is not None:
@@ -851,6 +852,9 @@ def _design_structures(rd: Any) -> list[Any]:
     for kind in (SignalStructureConstraint, DifferentialRoutingStructureConstraint):
         for _, sc in visit(rd.root, kind, transform=None):
             found.append(sc.structure)
+    found += [
+        u for rs in found if (u := getattr(rs, "uncoupled_region", None)) is not None
+    ]
     return found
 
 
