@@ -52,9 +52,14 @@ file under `.jitx/`.
 Every request exists on `rd.layout` (sent at once) and on a batch from
 `rd.layout.batch()` (sent together at the end of the `with` block), except
 `route_ends`, `tags` and `constraints`: reads on `rd.layout` only (a batch
-has `tag` and `untag`). Direct `rd.layout.route` and `rd.layout.via` take
-`wait=True` by default and return after the runtime has routed them. Points
-are `(x, y)` board-absolute millimetres. `layer` counts copper layers from
+has `tag` and `untag`). Direct `rd.layout` requests that change the
+layout, other than `place`, `delete`, `tag` and `untag`, take `wait=True`
+by default and return after the runtime has settled: the request with a
+`sync` that has no timeout of yours. Where routing can run long (length
+matching, a large board), pass `wait=False` and follow with
+`rd.layout.sync(timeout=...)`, whose False means still running: read the
+status back later rather than waiting longer in one `exec`. Points are
+`(x, y)` board-absolute millimetres. `layer` counts copper layers from
 the top; negative counts from the bottom.
 
 ### place
