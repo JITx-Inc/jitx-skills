@@ -1,100 +1,13 @@
 ---
 name: jitx
-description: "Base skill for JITX Python PCB design: install, the jitx CLI, auth and the runtime, building designs, the viewers, exports, code quality (ruff, pyright, type annotations, check.py and grep gates), and design introspection (jitx.inspect, jitx.query, runtime submit). Use to set up JITX, start the runtime, build or find a design, open the viewer, fix a build or environment error, or find things in a design from Python. Route a whole board from requirements to jitx-project-builder, code self-review to jitx-code-review, component modeling to jitx-component-modeler, wiring and passives to jitx-circuit-builder, stackups to jitx-substrate-modeler, layout in code and realized-geometry checks to jitx-code-layout, open-layout place and route to jitx-interactive-layout, design rules, stitching, fencing and routing structures by tag to jitx-layout-constraints, SI constraints to jitx-interconnect-constraints, pin flexibility to jitx-pin-assignment, mechanical CAD to jitx-mechanical, and JLCPCB fab and parts to jitx-jlcpcb."
+description: "Base skill for JITX Python PCB design: the jitx CLI and runtime commands, builds, viewers, exports, code quality (ruff, pyright, annotations, check.py, grep gates), and design introspection (jitx.inspect, jitx.query, runtime submit). Use to build or find a design, run the runtime, open the viewer, fix a build error, or query a design. Route install, setup, auth and versions to jitx-install, design sessions to jitx-design-session, a whole board to jitx-project-builder, code self-review to jitx-code-review, components to jitx-component-modeler, wiring and passives to jitx-circuit-builder, stackups to jitx-substrate-modeler, code layout and realized geometry to jitx-code-layout, open-layout place and route to jitx-interactive-layout, checking a live layout to jitx-layout-checks, design rules, stitching, fencing, structures by tag to jitx-layout-constraints, SI constraints to jitx-interconnect-constraints, pin flexibility to jitx-pin-assignment, mechanical CAD to jitx-mechanical, and JLCPCB to jitx-jlcpcb."
 ---
 
 # JITX
 
-Run this skill's setup before any sub-skill: they assume a working runtime.
+Set up with `jitx-install` first: it owns install, the project, auth, the runtime and the supported versions, and every sub-skill assumes a working runtime.
 
-## Supported versions
-
-Bundle 2.1.0 targets JITX 4.8. This table is the only place the skills name supported versions; the install commands below apply them, and the other skills assume them.
-
-| Package | Release | Install with |
-|---|---|---|
-| `jitx` (framework and CLI) | 4.8.0 | `"jitx>=4.8,<4.9"` (Step 1) |
-| JITX runtime | 4.8.0 | `jitx runtime install` (Step 4); its major.minor must match `jitx` |
-| `jitxlib-standard` | 4.8.0 | `jitxlib-standard` (Step 1); it requires `jitx>=4.8,<4.9` |
-| `jitxlib-parts` | 2.1.0 | `"jitxlib-parts>=2,<3"` (Step 1) |
-| `jitxlib-jlcpcb`, JLCPCB boards only | 4.1.0 | `"jitxlib-jlcpcb>=4,<5"` (`jitx-jlcpcb`, once the user chooses JLCPCB) |
-| `jitxexamples` | 2.3.0 | `--no-deps "jitxexamples>=2.3,<2.4"` (Step 1) |
-| `jitxlib-mechanical`, mechanical CAD only | 0.3.0 | `pip install "jitxlib-mechanical==0.3.0"` (`jitx-mechanical`) |
-| `jitxlib-step`, board STEP export only | 0.2.0 | `pip install "jitxlib-step==0.2.0"` (`jitx-mechanical`) |
-
-- Every name the skills tell you to import resolves on these package releases, and every docs.jitx.com URL they give returned a page when checked for this bundle.
-- Observed results in the skills (measured values, messages, what a build realized or rejected) come from pre-release builds or earlier releases and were not re-run on these releases, so your install can behave differently.
-- Where the installed package differs from these pages, follow the package and verify every import with `pyright`.
-
-Commands are bash. In Windows PowerShell: use `python` for `python3`, activate with `.\.venv\Scripts\Activate.ps1`, write the `[ ... ] ||` guards as `if (-not (Test-Path ...))` and `grep -q` as `Select-String -Quiet`, and clear a `$env:VAR=` setting with `Remove-Item Env:VAR` when it should apply to one command. On Windows, in PowerShell or Git Bash, the `&`, `pkill` and `pgrep` steps have no verified form: ask the user to run long-lived commands in their own terminal and to close viewers themselves.
-
-## Install
-
-### Step 1: CLI and packages
-
-In an existing project, activate its venv, read `jitx --version` (with no venv, the `jitx` bound in its `pyproject.toml`), and ask before moving it to another line. On a yes, first change the bounds an earlier bundle wrote there to the table's (`jitx>=4.6,<4.7` to `jitx>=4.8,<4.9`, and the `jitxexamples` bound where its `dependencies` list one): Step 2's install fails with `ResolutionImpossible` while either stands, and until it runs pip may report that the project requires the old `jitx`.
-
-```bash
-[ -d .venv ] || python3 -m venv .venv
-source .venv/bin/activate          # Git Bash on Windows: .venv/Scripts/activate
-python -c 'import sys; assert sys.version_info >= (3, 12), sys.version'
-pip install "jitx>=4.8,<4.9" jitxlib-standard "jitxlib-parts>=2,<3" ruff pyright
-pip install --no-deps --upgrade "jitxexamples>=2.3,<2.4"
-pip install "eseries>=1.2.1,<2"   # jitxexamples imports it; the lines above don't bring it
-jitx --version
-```
-
-`jitx` brings the framework and CLI but no `jitxlib`: `jitxlib-standard` gives `jitxlib.landpatterns`, `.symbols`, `.protocols`, `.bundles`, `.via_structures` and `.physics`; `jitxlib-parts` the `Resistor`/`Capacitor`/`Inductor` queries; `jitxlib-jlcpcb`, only once the user chooses JLCPCB (`jitx-jlcpcb`), its substrates and parts. `jitxexamples` holds the worked patterns, example components and example parts CSV the other skills point at; `--no-deps` keeps its own pins off the project's packages. pip may then report that `jitxexamples` requires a `jitxlib-jlcpcb` that is not installed: expected, so install nothing for it. It is a project dependency only when the design imports it (`jitx-layout-constraints`); listed there, it installs `jitxlib-jlcpcb`, whose parts chain answers the queries of a project that names none (Step 2).
-
-If the assertion fails, recreate `.venv` with Python 3.12 or newer.
-
-### Step 2: Project
-
-```bash
-[ -f pyproject.toml ] && grep -q jitx pyproject.toml || jitx project layout init   # ask first if files other than .venv exist
-pip install -e . "jitx>=4.8,<4.9" jitxlib-standard "jitxlib-parts>=2,<3"
-python -c "import jitxlib.landpatterns, jitxlib.parts"
-```
-
-`jitx project layout init` writes a flat `<ns>/` package (not `src/<ns>/`) and `pyproject.toml`. Change its `jitx>=4.4.0,<5` to `jitx>=4.8,<4.9`; add `jitxlib-parts>=2,<3` to `dependencies`. Without `pip install -e .`, `jitx find` exits 0 listing no designs (`import failed: ModuleNotFoundError`).
-
-Name a provider chain in `pyproject.toml`: without one, queries raise `NoChainConfigured`, unless an installed package publishes one (as `jitxlib-jlcpcb` does). Commit `parts/approved-parts.csv` (user-approved parts only) and the build-written `parts.lock.json` (never hand-made). If the user has none, copy in the example CSV from `jitxexamples` (`jitx-project-builder` Phase 0), telling them it is not an approval:
-
-```toml
-[tool.jitx.parts]
-chain = ["csv:parts/approved-parts.csv", "ideal"]
-```
-
-`ideal`, last, synthesizes unorderable `IDEAL-...` parts so the design builds before approval, silently answering most queries the CSV cannot. Before calling it done, pass `jitx build <design>` and `jitx design export parts-check <design> --fail all`, and check that no MPN starts with `IDEAL-`: the parts check passes an ideal part. Take an `IDEAL-` part to the user; change a value or rating only with their sign-off. On the stand-in, the user approves the final build's MPNs or supplies a list. Read parts and `IDEAL-` MPNs from the design, never from the lock. Run [`prune_lock.py`](scripts/prune_lock.py), excluding test designs, after removing a component or running tests, and before committing the lock. Never delete the whole lock once parts are placed, routed or approved without the user's say-so. Lock care: [`references/parts-lock.md`](references/parts-lock.md). Docs: https://docs.jitx.com/en/latest/essentials/design/parts.html
-
-The scaffold skips `git init` (do it and say so). Its `.gitignore` keeps the built design directory tracked on purpose: do not broaden it.
-
-### Step 3: Auth
-
-`jitx auth show` prints `Authorized: yes | no`. On `no` with a token on disk, `jitx auth refresh` renews it headlessly. With no account on disk, stop and ask the user to sign in: `jitx auth login` (opens a browser), the VSCode JITX sidebar, `jitx auth login --email <email> --password-stdin` for password accounts, or `jitx auth install-token` for a token a team admin exported. `LauncherError: no JITX runtime found` means none is installed: do Step 4's install, then return. `LauncherError: ... did not produce valid JSON` usually means `JITX_ROOT` points at a dev build: unset it, retry, and tell the user.
-
-### Step 4: Runtime
-
-Each project runs its own runtime daemon (socket: `.socket.jitx`).
-
-```bash
-jitx runtime introspect | grep '"version"'; jitx --version     # major.minor must match
-grep jitx_version .jitx/runtime.json 2>/dev/null               # the running daemon, if any
-```
-
-A mismatch fails like a code bug. If `introspect` fails or any major.minor differs, ask first: the switch applies to every project on the machine. Honor a pin in `$JITX_RUNTIME_VERSION`, a `jitx.version` file or `mise.toml` with `--version`, then run `jitx runtime install`. A pre-release `X.Y.ZrcN` needs `--version X.Y.Z-rc.N --testing`, or it can get a production runtime. Install doesn't touch a running daemon: `jitx runtime stop` here (other projects need it too: tell the user), then repeat the check. Start only once it passes; if it cannot, report a blocker:
-
-```bash
-jitx runtime status | grep -q reachable || jitx runtime start --background
-```
-
-`jitx runtime status` exits 0 either way: read its text (`reachable at ws://...` or `not running`).
-
-### Step 5: Verify
-
-`jitx runtime status` reads `reachable`, and `jitx find` lists the designs with no `import failed` line. On later runs, repeat Step 4's check and gated start, then this check.
-
-**Missing-dependency rule.** If the runtime won't start, `jitx find` errors, or a required import is missing, stop and report a blocker. Never drop or substitute a design requirement to get past it.
+Commands are bash (Windows PowerShell forms: `jitx-install` [Supported versions](../jitx-install/SKILL.md#supported-versions)). On Windows, in PowerShell or Git Bash, the `&`, `pkill` and `pgrep` steps have no verified form: ask the user to run long-lived commands in their own terminal and to close viewers themselves.
 
 ## CLI
 
@@ -105,7 +18,7 @@ jitx runtime status | grep -q reachable || jitx runtime start --background
 | Runtime | `jitx runtime start --background`, `status`, `stop`, `introspect`, `cleanup` (leaked runtimes; reports unless `--kill`) |
 | Viewers | `jitx ui open --board` / `--schematic` `[--design <module.path.DesignClass>]` |
 | Export | `jitx design export <plugin> <module.path.DesignClass>` |
-| Script the open layout | `jitx design session <design> > .jitx/<design>.log 2>&1 & echo $! > .jitx/<design>.pid` on one command line, then `jitx design session --ready <design>` under a time limit sized to the load (`ready: True` once scripts can run), then `jitx design exec <design> script.py` (runs `main(design)`; paths start `root.`). On a traceback, report what `.jitx/<design>.log` says. End with `jitx design session --stop <design>`. `ready: False` or a passed limit (the session may still be loading), `--stop`'s result and restarting: `jitx-interactive-layout` (Session) |
+| Script the open layout | `jitx design session <design> > .jitx/<design>.log 2>&1 & echo $! > .jitx/<design>.pid` on one command line, then `jitx design session --ready <design>` under a time limit sized to the load (`ready: True` once scripts can run), then `jitx design exec <design> script.py` (runs `main(design)`; paths start `root.`). On a traceback, report what `.jitx/<design>.log` says. End with `jitx design session --stop <design>`. `ready: False` or a passed limit (the session may still be loading), `--stop`'s result and restarting: [`jitx-design-session`](../jitx-design-session/SKILL.md#session) |
 | Dependencies | `jitx project dependencies check` |
 | Support | `jitx support bundle` builds a diagnostics bundle and uploads it only with `--submit`; `jitx support request` sends the report text to JITX. Ask first. A failure no skill explains: `jitx-bug-report` |
 
@@ -189,12 +102,15 @@ Invoke it before writing that code.
 
 | Work | Skill |
 |---|---|
+| Install, project setup, auth, the runtime install and version match, supported versions | `jitx-install` |
 | A whole board from requirements: PLAN.md, phases, gates, sub-agents | `jitx-project-builder` |
 | A component from a datasheet, part number, pin file or footprint | `jitx-component-modeler` |
 | Wiring, nets, typed ports and bundles, hierarchy, placement, passives | `jitx-circuit-builder` |
 | Stackup, materials, vias, routing structures, fab rules | `jitx-substrate-modeler` |
 | Pours, copper, shapes, code placement, code-placed vias and routes, realized-geometry checks | `jitx-code-layout` |
-| Place and route in the open layout from scripts (session and exec), editable in the board editor; route status, issues and skew margins | `jitx-interactive-layout` |
+| Run a design session: start, `--ready`, `exec` scripts that keep it answering, restart, stop | `jitx-design-session` |
+| Place and route in the open layout from scripts (session and exec), editable in the board editor | `jitx-interactive-layout` |
+| Check a live layout: route status, connectivity, issues and margins, placement audit | `jitx-layout-checks` |
 | Design rules, clearances, classes of nets by tag, power widths, pour and relief rules, stitching and fencing, routing structures applied by tag, fanout step-down | `jitx-layout-constraints` |
 | Topology, SI constraints, diff pairs, protocol constraints | `jitx-interconnect-constraints` |
 | provide/require, pin muxing, lane and polarity swapping | `jitx-pin-assignment` |

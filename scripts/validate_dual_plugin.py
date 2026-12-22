@@ -11,12 +11,15 @@ from pathlib import Path
 
 SKILLS = [
     "jitx",
+    "jitx-install",
     "jitx-project-builder",
     "jitx-component-modeler",
     "jitx-circuit-builder",
     "jitx-substrate-modeler",
     "jitx-code-layout",
+    "jitx-design-session",
     "jitx-interactive-layout",
+    "jitx-layout-checks",
     "jitx-layout-constraints",
     "jitx-interconnect-constraints",
     "jitx-pin-assignment",

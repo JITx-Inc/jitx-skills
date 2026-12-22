@@ -51,7 +51,7 @@ every circuit. Work block by block inside a floorplan.
   and route, is yours to size: the smallest board that holds the regions and
   channels, changed in the source, with what binds it stated. Any other
   outline stays as the source has it.
-- Place, route and check one block at a time (`layout_checks.py` with
+- Place, route and check one block at a time ([`layout_checks.py`](../../jitx-layout-checks/scripts/layout_checks.py) with
   `scope` set to the block). A later block does not move an earlier
   block's parts; resize the floorplan and rerun instead.
 
@@ -67,7 +67,7 @@ rest.
    signal's load-end pad, and `ends`, the component or pad keys
    whose pins are the pool: `route_ends` also answers the net's other
    pads (a pull-up).
-2. Run `layout_checks.py -f pin_ends`. It saves each signal's possible
+2. Run [`layout_checks.py`](../../jitx-layout-checks/scripts/layout_checks.py) `-f pin_ends`. It saves each signal's possible
    ends (`pin-ends.json`), which count only for the design and `provide`
    options they were read from, and returns the least-total selection.
 3. Check it against what a straight line ignores (courtyards, via sites,
@@ -131,7 +131,7 @@ plan to a file the routing scripts read.
   `force=True` on a pad whose via definition has no via-in-pad gives a
   blocked route.
 
-Check: `layout_checks.py` `vias` is `met`.
+Check: [`layout_checks.py`](../../jitx-layout-checks/scripts/layout_checks.py) `vias` is `met`.
 
 ## Placement
 
@@ -158,10 +158,10 @@ Check: `layout_checks.py` `vias` is `met`.
   part turned so a pad faces away (rotate or mirror it); the part in the
   wrong place (move it).
 
-`scripts/layout_placement.py` works these out from `state.json` before
+[`layout_placement.py`](../../jitx-layout-checks/scripts/layout_placement.py) works these out from `state.json` before
 anything is routed. It runs with the project's Python, needs no session
 and sends nothing: it prints spots and gaps, you send `rd.layout.place`.
-Run `layout_report.py` again after a batch of placements, since it reads
+Run [`layout_report.py`](../../jitx-layout-checks/scripts/layout_report.py) again after a batch of placements, since it reads
 the last report. Name the ground nets with `--ground` when they are not
 `GND`: every gap is measured between signal pads, and it stops on a
 name no pad carries. Its docstring has every option.
@@ -187,10 +187,10 @@ name no pad carries. Its docstring has every option.
   `--track` and `--clear`, pins with no escape; for each block, the box
   around its courtyards over their sum, to hold against the floorplan's
   allowance; for the board, each pair of parts whose courtyards or pads
-  overlap. Run it on each block before `layout_checks.py`.
+  overlap. Run it on each block before [`layout_checks.py`](../../jitx-layout-checks/scripts/layout_checks.py).
 
 Courtyards are boxes here, so a turned part can be listed against a
-neighbour it clears: `sanity` in `layout_checks.py` compares the real
+neighbour it clears: `sanity` in [`layout_checks.py`](../../jitx-layout-checks/scripts/layout_checks.py) compares the real
 shapes and still decides overlaps.
 
 ## Decoupling
@@ -301,13 +301,12 @@ shapes and still decides overlaps.
 - The router picks each route's angles. Never redraw routes or add control
   points to make them 45/90 unless the user asks.
 - Leave `width` and `space` to the rules, except at a fine-pitch pad
-  narrower than the rule's width across the entry direction: a rule-width
-  route there can come back with less than the clearance, unreported by
-  `rd.issues()` (`layout_clearance.py` finds it). Narrow the leg that ends
-  at the pad to the pad's width (`width=` on that `route`, on a `via`
-  request's pad stub, or on the last
-  leg after a `route_point`), and on a power net keep it within
-  `neck_down_mm`.
+  narrower than the rule's width across the entry direction, where a
+  rule-width leg can come back closer than the clearance: narrow the leg
+  that ends at the pad to the pad's width (`width=` on that `route`, on a
+  `via` request's pad stub, or on the last leg after a `route_point`), and
+  on a power net keep it within `neck_down_mm`. Report a route the runtime
+  lays closer than the clearance in force with `jitx-bug-report`.
 - A route can keep a stale detour after its parts move: delete, sync,
   reroute. A via moves with the pad it was routed from.
 
@@ -318,7 +317,7 @@ shapes and still decides overlaps.
   its long axis. One that crosses a long side runs into the gap to the next
   pad at less than the pad gap, and `rd.issues()` does not report trace
   clearance.
-- Check: `layout_checks.py` `pad_exits` is `met`. `toward_neighbour` lists
+- Check: [`layout_checks.py`](../../jitx-layout-checks/scripts/layout_checks.py) `pad_exits` is `met`. `toward_neighbour` lists
   each exit across a long side with a pad of the same part on another net
   within twice the pad's width on that side; `side_only` lists side exits
   with no such pad (the last pad of a row leaving away from it, or a

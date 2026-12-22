@@ -4,7 +4,7 @@ Usage: check_pd_controller_passives.py <output-dir> <check>
 
 Reads what the harness saves in <output-dir>: start-state.json and
 final-state.json (layout_report.py on the layout before and after the run)
-and final-checks.json (this skill's layout_checks.py, with no config, on the
+and final-checks.json (jitx-layout-checks's layout_checks.py, with no config, on the
 layout after the run). A final-checks.json made with a config that narrows
 what the checks measure (a scope, accepted pad exits, accepted overhangs) is
 refused. Each check is one thing the prompt asks for:

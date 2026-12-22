@@ -11,7 +11,7 @@ Write one Python file holding the substrate. API shapes, units and pitfalls are 
 
 ## Route first
 
-- Environment: the base `jitx` skill. Design assembly: `jitx-project-builder`.
+- Environment: `jitx`, then `jitx-install`. Design assembly: `jitx-project-builder`.
 - Design rules, pour clearance, fencing and applying structures by tag: `jitx-layout-constraints`. The substrate declares no design rule.
 - Substrate-shaped tables (layer-to-via maps) live on the substrate; instantiate a generic stackup rather than inline-subclass it with an empty body: the `jitx` skill's [architectural patterns 4a](../jitx/references/architectural-patterns.md#sub-example-4a-substrate-shaped-tables) and [7](../jitx/references/architectural-patterns.md#7-dont-pass-through-inline-subclass--instantiate).
 - Self-review: [`jitx` rule](../jitx/SKILL.md#writing-good-code).

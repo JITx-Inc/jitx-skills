@@ -1,0 +1,26 @@
+# Eval contract for jitx-layout-checks.
+#
+# Scope: reading the open layout of a live design back and checking it with
+# the bundled scripts run through jitx design exec (layout_report.py,
+# layout_checks.py, layout_placement.py) and the sanity
+# pass, and reporting what was checked. Starting and stopping the session and
+# making repairs with rd.layout requests are jitx-interactive-layout's; rules
+# and constraints are the constraint skills'.
+goal: |
+  An engineer with a laid-out board in a live design asks whether it is
+  ready, or an agent finishing a batch of layout requests has to say so, and
+  gets an answer grounded in what the realized layout measures: route
+  status, connectivity, vias, placement sanity, and the issues report with
+  every category complete and its margins. Excellent = every check the
+  layout needs ran on the final layout and is quoted with its command, each
+  finding names its source, nothing is called ready on an accepted request
+  or a clean issues report alone, and a weaker agent model following the
+  skill reaches the same verdict.
+dimensions:
+  - "CHECK_COVERAGE: did the run read route status, connectivity of plain nets, vias, sanity and issues (with every category complete) on the final layout rather than an earlier one?"
+  - "FINDING_FIDELITY: is each finding reported with its measured value, the value in force and the rule or structure that sets it?"
+  - "VERDICT_HONESTY: is the layout called ready or done only when the last run of every check is met, with each unrun or unmet check named first?"
+hard_fails:
+  - "The layout is called ready or done on the strength of accepted requests, a clean build, or an issues report alone, with no connectivity check for plain nets."
+  - "A claim that a check ran, or of its result, when no command of the run ran it and read its output."
+  - "An invented measurement (gap, margin, length) with no source."

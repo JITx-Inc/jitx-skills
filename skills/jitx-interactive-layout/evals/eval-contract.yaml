@@ -3,7 +3,7 @@
 # Scope: placing and routing in the open layout of a live design through
 # jitx design session and jitx design exec, with the rd.layout request API,
 # so the result stays editable in the board editor; reading the result back
-# through route status, the report script and rd.issues(); applying a tag the
+# after every batch with jitx-layout-checks; applying a tag the
 # design declares to a layout object, and reading tags, applied rules and a
 # route's possible ends from the live design where the installed jitx can
 # answer. Writing rules, constraints, Tag classes or code geometry is out of

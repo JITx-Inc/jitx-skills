@@ -1,0 +1,20 @@
+// Routing fixtures for jitx-install.
+// Positives: installing JITX, project setup, auth, the runtime install and version match, supported versions.
+// Negatives: near misses owned by the base skill or a sibling.
+{"intent": "set up the jitx environment and get the runtime running", "expected_skill": "jitx-install", "ambiguous_with": ["jitx"]}
+{"intent": "my jitx find says import failed, ModuleNotFoundError", "expected_skill": "jitx-install", "ambiguous_with": ["jitx"]}
+{"intent": "install jitx and the jitxlib packages in a fresh venv", "expected_skill": "jitx-install"}
+{"intent": "jitx auth show says Authorized: no, how do I sign in on this machine", "expected_skill": "jitx-install"}
+{"intent": "the runtime is 4.6 but the jitx package is 4.8, fix the mismatch", "expected_skill": "jitx-install", "ambiguous_with": ["jitx"]}
+{"intent": "which jitx and jitxlib-parts releases do these skills support?", "expected_skill": "jitx-install"}
+{"intent": "start a new JITX project with a parts provider chain and an approved parts CSV", "expected_skill": "jitx-install", "ambiguous_with": ["jitx-project-builder"]}
+{"intent": "pip fails with ResolutionImpossible when I move my project to jitx 4.8", "expected_skill": "jitx-install"}
+{"intent": "my passive queries raise NoChainConfigured", "expected_skill": "jitx-install", "ambiguous_with": ["jitx-circuit-builder"]}
+// Near-miss negatives.
+{"intent": "jitx build isn't finding my design", "expected_skill": "jitx"}
+{"intent": "open the board viewer for this design", "expected_skill": "jitx"}
+{"intent": "run pyright and ruff on my jitx project and fix what they flag", "expected_skill": "jitx"}
+{"intent": "install jitxlib-mechanical and import the board outline from this DXF", "expected_skill": "jitx-mechanical", "ambiguous_with": ["jitx-install"]}
+{"intent": "use only JLCPCB basic parts for the passives on this board", "expected_skill": "jitx-jlcpcb"}
+{"intent": "the runtime still crashes with a traceback inside jitx after a clean reinstall, file it with JITX", "expected_skill": "jitx-bug-report", "ambiguous_with": ["jitx-install"]}
+{"intent": "install KiCad 9 on my Mac", "expected_skill": null}

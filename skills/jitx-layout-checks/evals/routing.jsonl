@@ -1,0 +1,16 @@
+// Routing fixtures for jitx-layout-checks.
+// Positives: reading a live layout back and checking it in a design session.
+// Negatives: near misses owned by siblings (placing, routing and repairs; rules; constraints; code layout).
+{"intent": "how much skew margin is left on the DQS pairs in the current layout", "expected_skill": "jitx-layout-checks", "ambiguous_with": ["jitx-interactive-layout", "jitx-interconnect-constraints"]}
+{"intent": "the issues report is clean; check the routed layout for parts past the board edge and dangling vias before I send the board out", "expected_skill": "jitx-layout-checks", "ambiguous_with": ["jitx-interactive-layout"]}
+{"intent": "run the layout checks on the open board: connectivity, vias, parts off the board", "expected_skill": "jitx-layout-checks"}
+{"intent": "which nets in the live layout are still not connected?", "expected_skill": "jitx-layout-checks"}
+{"intent": "audit the placement around the PMIC and tell me which passives sit too far from their pins", "expected_skill": "jitx-layout-checks", "ambiguous_with": ["jitx-interactive-layout"]}
+{"intent": "check which pair insertions in the open layout have their P and N legs swapped", "expected_skill": "jitx-layout-checks"}
+// Near-miss negatives.
+{"intent": "autoroute the remaining nets in the open board and tell me which routes are blocked", "expected_skill": "jitx-interactive-layout", "ambiguous_with": ["jitx-layout-checks"]}
+{"intent": "the checks found two unconnected nets; re-route them through a route point in the open layout", "expected_skill": "jitx-interactive-layout", "ambiguous_with": ["jitx-layout-checks"]}
+{"intent": "check whether the built copper obeyed my net-to-net clearance rule", "expected_skill": "jitx-layout-constraints", "ambiguous_with": ["jitx-interconnect-constraints"]}
+{"intent": "read the realized antenna copper back from the capture and check its shape", "expected_skill": "jitx-code-layout"}
+{"intent": "my skew constraint never shows up in the design issues report", "expected_skill": "jitx-interconnect-constraints", "ambiguous_with": ["jitx-layout-checks"]}
+{"intent": "run DRC on my KiCad board", "expected_skill": null}

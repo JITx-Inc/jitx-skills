@@ -2,7 +2,7 @@
   "name": "build-outputs",
   "prompt": "We build our JITX design headless in CI. Where does a build put its results, and how do I confirm from them that U4.EN moved off the old 3V3 rail onto the new EN net after this change?",
   "inputs": {
-    "jitx": "the jitx release and runtime the base skill's version table names, jitx.sample.SampleSubstrate",
+    "jitx": "the jitx release and runtime jitx-install's version table names, jitx.sample.SampleSubstrate",
     "reference": "evals/cases/reference/build-outputs/build_outputs_design.py",
     "environment": "Commands run from the repository root with python3 resolving to the interpreter of a venv that has jitx installed and its jitx entry point beside it; the check stages its own project under the system temp directory and starts and stops that project's runtime."
   },
