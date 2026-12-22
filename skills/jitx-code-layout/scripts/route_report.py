@@ -35,15 +35,15 @@ found by ``visit(rd.root, Route)``:
   are measured only as its pair gap, while one leg of a pair counts its
   partner as the other net it usually is nearest to; the route's own copper
   and that of the control points it starts or ends at; and
-  ``OverlappableCopper``, which is a feature the router ignores, not
-  ``Copper``. Nothing within ``--reach`` millimetres (default 2) prints
+  ``OverlappableCopper`` (net ties, antennas), which the router ignores. Nothing within ``--reach`` millimetres (default 2) prints
   ``> reach``;
 * the issues the runtime reports against the route.
 
 Then the substrate's ``min_copper_width`` and ``min_copper_copper_space``,
 the routes whose widths, gaps or clearances fall below them, and the
-design's issue report (``rd.issues().text()``). The capture and the issue
-query each wait up to ``--wait`` seconds (default 60) for the runtime's
+design's layout issue report (``rd.issues(layout=True).text()``; schematic
+issues are not read). The capture and the issue query each wait up to
+``--wait`` seconds (default 60) for the runtime's
 background checks; a category still running then is pending, and the report
 ends with ``issues report incomplete after N s`` and the pending categories.
 
@@ -65,7 +65,8 @@ Exit codes:
   matching route, a route with no captured status or no copper), with a
   one-line reason on stderr;
 * 3: the issue report was still incomplete after ``--wait`` seconds. Nothing
-  in it is final, so this wins over 1: rerun with a longer ``--wait``.
+  in it is final, so this wins over 1 and over a route with no captured
+  status or no copper: rerun with a longer ``--wait``.
 
 It edits no source file; the submit writes the ``designs/<design>/`` cache a
 build writes.
@@ -97,6 +98,7 @@ try:
     from jitx.controlpoint import ControlPoint
     from jitx.copper import Copper
     from jitx.design import Design
+    from jitx.feature import OverlappableCopper
     from jitx.inspect import visit
     from jitx.issue import CategoryStatus, IssueCategory, IssueReport
     from jitx.layerindex import RoutableLayerRef
@@ -322,9 +324,14 @@ def other_copper(rd: RuntimeDesign[Design]) -> dict[int, list[OtherCopper]]:
     # Compute the nets first: copper that rd.query yields before rd.nets has
     # been computed carries no net, so the first pad would read as no net.
     _ = rd.nets
+    # OverlappableCopper reaches rd.query(Copper) through a transformer, as
+    # copper on no net; the router ignores it, so it is left out here too.
+    overlappable = {str(t.path) for t, _ in rd.query(OverlappableCopper)}
     by_layer: dict[int, list[OtherCopper]] = {}
     for t, c in rd.query(Copper):
         if t.transform is None or isinstance(c.shape.geometry, Empty):
+            continue
+        if str(t.path) in overlappable:
             continue
         layer = layer_of(rd, t.transform, c.layer)
         if layer is None:
@@ -363,7 +370,7 @@ def load(spec: str) -> type[Design]:
     sys.path.insert(0, str(Path.cwd()))
     try:
         module = importlib.import_module(module_name)
-    except Exception as exc:
+    except (Exception, SystemExit) as exc:
         raise LoadError(f"cannot import {module_name}: {_first_line(exc)}") from exc
     cls = getattr(module, class_name, None)
     if not (isinstance(cls, type) and issubclass(cls, Design)):
@@ -583,7 +590,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             stage = "capture"
             rd.capture(wait=args.wait)
             stage = "issue query"
-            issues = rd.issues(wait=args.wait)
+            issues = rd.issues(layout=True, wait=args.wait)
             stage = "report"
             report = build_report(rd, args.design, args.route, args.reach, issues)
     except Exception as exc:
@@ -593,7 +600,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 f"{reason}. Run it from the project root once"
                 " `jitx runtime status` reads reachable."
             )
-        if isinstance(exc, OSError):
+        if stage == "connect" and isinstance(exc, OSError):
             return fail(
                 f"{reason}. If `jitx runtime status` reads reachable, the"
                 " runtime is stale: stop it and start it again."

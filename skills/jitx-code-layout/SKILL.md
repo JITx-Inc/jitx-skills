@@ -9,7 +9,7 @@ A layout in code is fixed: every build puts its control points and vias where th
 
 ## Environment
 
-Invoke the base `jitx` skill first. If the project already builds (`jitx runtime status` reads `reachable`, `jitx find` lists the design), do only Step 1's `jitx --version` read of its Install. Worked patterns are `jitxexamples` modules, which the base skill's Step 1 installs. If a named module is missing, rerun that step's `jitxexamples` line, which upgrades the installed copy; if it is still missing, say so and work from the rules here.
+Invoke the base `jitx` skill first. If the project already builds (`jitx runtime status` reads `reachable`, `jitx find` lists the design), do only Step 1's existing-project version check. Worked patterns are `jitxexamples` modules, which the base skill's Step 1 installs. If a named module is missing, rerun that step's `jitxexamples` line, which upgrades the installed copy; if it is still missing, say so and work from the rules here.
 
 ## Code or designer
 
