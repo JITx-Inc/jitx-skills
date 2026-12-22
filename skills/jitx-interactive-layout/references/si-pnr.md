@@ -77,16 +77,16 @@ no measurement is unmeasured, not passing.
   `api.md` (Differential pairs) says for its state.
 - Vias by the via plan (`general-pnr.md`): each signal's vias next to its
   end pads, the same transitions for every signal of a group.
-- Each group within about 5 ps of its bound from the route paths alone
-  (layer and `turns` from a path solver), then length matching only where
-  margins need it. `envelope_overhead` on `route` or `modify` sets the
-  serpentine width (`0` disables matching, None takes the constraints);
-  plan where each serpentine goes before routing neighbours into it.
-  `UnsquiggledRoute` means no room for it. Route every line with
-  `envelope_overhead=0`, read the margins (`issues_all`), then `modify`
-  the envelope on only the routes that need one, a few per `exec`, each
-  followed by a bounded `sync` and a read-back: meandering many routes at
-  once can drop the session.
+- Length matching in sketches: JITX meanders within an envelope until the
+  bound holds, so plan room, not length. Estimate each route's delay from
+  its sketch (the path the router pulls tight, at each layer's structure
+  delay, plus via and pin models), checked on laid routes. Give a section
+  (a straight route between two control points, with room beside it no
+  sketch crosses) to every route needing delay to bring its group inside
+  the bound by more than the estimate's error, never the longest, sized by
+  `envelope_overhead`; others take `0`. Lay section ends, then routes;
+  evaluate (`issues_all`), repair and re-evaluate. `UnsquiggledRoute`
+  means no room.
 
 Expect to write solvers as project scripts, each writing its decisions to
 a file: pin assignment, via breakout, route paths. `UnassignedPin` lists

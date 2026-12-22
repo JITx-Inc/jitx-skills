@@ -19,10 +19,11 @@ Work around these and say where they affected the result.
   session's Python state. If `exec` starts failing unexplained, restart the
   session. A failure that a restart and this skill do not explain:
   `jitx-bug-report`.
-- A large batch can stall the session long enough that it loses its
-  connection to the runtime (below): a batch of a thousand or
-  more deletes can do this. Send large work in batches of tens of
-  objects, deletes included, with a `sync` between.
+- A batch can stall the session until it loses its connection to the
+  runtime (below): a thousand deletes can, and on a large design
+  so can ten per batch with a `sync` between, or one batch of envelope
+  changes. No safe size is known: keep batches to tens, and after a drop
+  restart and read back before resending; the runtime keeps the batch.
 
 ## Session
 
