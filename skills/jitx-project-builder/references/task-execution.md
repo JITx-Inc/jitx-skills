@@ -44,7 +44,7 @@ python scripts/check.py <ns>/ --build <module.path.TestDesign>
 
 Check every item of the task type's checklists against the spec note (single-task: the datasheet): fix each discrepancy, give each item that does not apply its reason. Fix hard-fail grep hits; give each review-required hit its disposition (`completion-blocks.md` "Grep Gate Patterns").
 
-Then run `jitx-code-review` on the files the task touched, or the Don'ts pass where the `jitx` rule allows it. Complete-board work runs it on every task except a verify-only task that changed no JITX Python. If it cannot run, the block records `JITX code review (self): not run: <reason>`.
+Then run `jitx-code-review` on the files the task touched, or the Don'ts pass where the `jitx` "Writing good code" rule allows it. Complete-board work runs it on every task except a verify-only task that changed no JITX Python. If it cannot run, the block records `JITX code review (self): not run: <reason>`.
 
 ### Step 5: Fix and rerun
 
