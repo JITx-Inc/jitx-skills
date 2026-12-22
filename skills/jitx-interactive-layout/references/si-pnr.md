@@ -86,11 +86,7 @@ no measurement is unmeasured, not passing.
   `envelope_overhead=0`, read the margins (`issues_all`), then `modify`
   the envelope on only the routes that need one, a few per `exec`, each
   followed by a bounded `sync` and a read-back: meandering many routes at
-  once can drop the session (SKILL.md, Limitations).
-- Clearance from the copper. The issues report has no clearance check,
-  and a met skew says nothing about spacing: run `layout_clearance.py`
-  on the group's nets after routing and after each re-tune, and repair
-  each finding before you report the group done.
+  once can drop the session.
 
 Expect to write solvers as project scripts, each writing its decisions to
 a file: pin assignment, via breakout, route paths. `UnassignedPin` lists

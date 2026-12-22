@@ -107,8 +107,8 @@ the nearest acceptable bound, negative when out of bounds; timing in
 picoseconds, loss in dB. ``issues_all`` includes checks that pass, so a skew
 constraint that holds shows the room it has left. The summary counts the
 report's issue groups by category, the not met ones and, for
-``issues_all``, the met ones (the counts the board view's issues list
-shows), groups the first few errors of each type, and says whether
+``issues_all``, the met ones, groups the first few errors of each type,
+and says whether
 every category was complete when the report was taken; a pending category
 means background work was still running, so run it again.
 
@@ -900,7 +900,7 @@ def _label(value: object) -> str:
 
 def _groups(report: Any, satisfied: bool) -> dict[str, Any] | None:
     """Issue groups not met (and met, when the report holds them) by
-    category: the counts the board view's issues list shows."""
+    category."""
     if not hasattr(report, "groups"):
         return None
     met: Counter[str] = Counter()
