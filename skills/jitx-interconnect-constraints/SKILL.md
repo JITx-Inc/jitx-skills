@@ -34,7 +34,7 @@ from jitx import current
 
 ## Anti-string-hacking
 
-Apply per-lane or per-pair constraints by iterating a typed collection (`self.lanes: list[DiffPair]`), never a string-keyed dict or sibling `getattr` attributes, and hold constraints in a typed list or dataclass, never `dict[str, Any]` (`jitx/references/architectural-patterns.md`). Optional self-critique: `jitx-code-review`.
+Apply per-lane or per-pair constraints by iterating a typed collection (`self.lanes: list[DiffPair]`), never a string-keyed dict or sibling `getattr` attributes, and hold constraints in a typed list or dataclass, never `dict[str, Any]` (`jitx/references/architectural-patterns.md`). Self-review: [`jitx` rule](../jitx/SKILL.md#writing-good-code).
 
 ## Plain nets by default
 

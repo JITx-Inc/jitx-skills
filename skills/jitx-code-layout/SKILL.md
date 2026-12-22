@@ -9,7 +9,7 @@ A layout in code is fixed: every build puts its control points and vias where th
 
 ## Environment
 
-Invoke the base `jitx` skill first. Worked patterns are `jitxexamples` modules, which the base skill's Step 1 installs. If a named module is missing, the installed copy predates it: rerun that step's `jitxexamples` line, which upgrades it to the supported release, and if the module is still missing, say so and work from the rules here.
+Invoke the base `jitx` skill first. If the project already builds (`jitx runtime status` reads `reachable`, `jitx find` lists the design), do only Step 1's existing-project version check. Worked patterns are `jitxexamples` modules, which the base skill's Step 1 installs. If a named module is missing, rerun that step's `jitxexamples` line, which upgrades the installed copy; if it is still missing, say so and work from the rules here.
 
 ## Code or designer
 
@@ -35,7 +35,7 @@ See [Interactive edits](#interactive-edits). Keep width, structure, net and laye
 
 `Route(source, destination, layer, sketch=None, config=None)` joins two ports, pads, vias or control points on one layer. Worked pattern: `jitxexamples.patterns.code_route_basics`.
 
-- Width, spacing and structure come from rules or a structure on the net (`jitx-layout-constraints`), or from `Route.Config`.
+- Width, spacing and structure come from rules or a structure on the net (`jitx-layout-constraints`), or from `Route.Config`. Realized width: the structure's, else the larger of the `Config`'s and `min_copper_width`.
 - A route ending on a control point in a sibling circuit fails to translate ("not an ancestor"): declare it in the common ancestor. A control point's `.port` cannot be a `Topology` end either: constrain between part ports.
 - Every control point joins its net (`net += point.port`, or a `PortAttachment`), or the design fails to load ("INVALID-STATE").
 - `RoutePoint.pad` routes and `.port` nets; `PairInsertion` joins `.uncoupled.p`/`.n` legs to `.coupled`; `PairPoint` joins coupled sections at `.front` and `.back`. Attach a pair in `[p, n]` order and set handedness with `invert=` (which ends join: the `PairInsertion` docstring). A reversed attachment order builds and makes no copper. "Code route dropped: its ends can never be joined" means a wrong `invert=` or end.
@@ -107,12 +107,12 @@ Compare structures and realized copper with `rd.root.substrate.constraints`. A s
 
 ## Verification
 
-A check proves every requested property from the capture: `with jitx.runtime as r: rd = r.submit(MyDesign)`, `rd.capture()`, read, assert, exit nonzero on failure. Take expected values from the request, documents and geometry, never from your own code's constants.
+Show every requested property from the capture, with expected values from the request, documents and geometry, never your code's constants.
+
+For routes, run `python <skill directory>/scripts/route_report.py <module.path.DesignClass>` and quote its lines; its [docstring](scripts/route_report.py) explains them. Exit 0: all routed, issues complete; 1: a route blocked; 2: any other failure; 3: issues pending after `--wait`. Otherwise write a check: `with jitx.runtime as r: rd = r.submit(MyDesign)`, `rd.capture()`, read, assert, exit nonzero on failure.
 
 | Claim | Read and assert |
 |---|---|
-| A route exists | `route.status.routed` and non-empty `route.traces` (two for a coupled section) |
-| Width, layer | each captured trace's `shapes`: width equal to the structure's, or the larger of the `Config`'s and `min_copper_width`, on the named layer, not read from the authored `Route` |
 | A pour fills | `Pour.shape`: `Empty()` means removed (test before `.to_shapely()`, which raises on it); otherwise the computed copper with holes, and the realized edge gap |
 | Generated vias | `rd.query(Via)` less the code-placed ones `visit(rd.root, Via)` lists, by identity; assert counts per row or region |
 | Net | `rd.nets.find(obj).name` on pours, vias and each trace of a pair |
@@ -123,7 +123,7 @@ When a route, pour or via did not realize, report it as not done with that evide
 
 ### Coordinate frames
 
-`Route.Trace.shapes` are in the frame of the circuit that declares the route: apply `trace.transform` from `visit(rd.root, Route)`. A placed element from `visit` sits at `trace.transform * elem.transform`. `Copper` from `rd.query` and a pour's `shape` have no transform of their own: apply `trace.transform` to the shape (`trace.transform * pour.shape`; the `jitx.query` docstring). Never read `pad.transform` alone: a component with several land patterns nests its pads a level deeper.
+Apply the `trace.transform` from `visit` or `rd.query`: a route's traces are in its declaring circuit's frame, a placed element sits at `trace.transform * elem.transform`, and `Copper` and a pour's `shape` have no transform of their own. Never read `pad.transform` alone: a component with several land patterns nests its pads a level deeper.
 
 ## Interactive edits
 
