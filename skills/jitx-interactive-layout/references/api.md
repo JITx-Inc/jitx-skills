@@ -86,10 +86,10 @@ route(start, end, layer, *, turns=None, width=None, space=None,
   sketch. The list holds only the points between the endpoints. A turn picks
   which side of an obstacle the route passes; the router then pulls the
   route tight, so do not expect it to pass exactly through the point. Draw
-  the turns as a legal route: the path through them, at the route's width,
-  keeps the clearance in force from all other copper, a pair's included;
-  copper laid inside its clearance from an illegal sketch is not a router
-  fault. To
+  the turns as a legal route: the path through them, at the route's width
+  (for a pair, both traces and the gap between them), keeps the clearance
+  in force from all other copper; copper laid inside its clearance from an
+  illegal sketch is not a router fault. To
   hold a route to a path where no obstacle forces a side (around a part's
   body rather than under it), end the first leg at a `route_point` on the
   path and route on from it.

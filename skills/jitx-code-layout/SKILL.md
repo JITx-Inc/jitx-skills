@@ -44,7 +44,7 @@ See [Interactive edits](#interactive-edits). Keep width, structure, net and laye
 
 ### Route.Sketch
 
-`Route.Sketch(Route.Sketch.Terminal(start), turns, Route.Sketch.Terminal(end))` tells the router which side of an obstacle to pass. A turn is a side hint, not the waypoint its `Route.Sketch.turns` docstring describes: the route bends only as far as the obstacle needs, so moving a turn further out buys no margin (a tag clearance to the obstacle does). Draw the sketch as a legal route: through its turns, at the route's width, it keeps the clearance in force from all other copper, a pair's included. Copper laid inside its clearance from an illegal sketch is the sketch's fault, not the router's. Turns are read in the declaring circuit's frame. Report where the copper passed from the captured trace, not the turns.
+`Route.Sketch(Route.Sketch.Terminal(start), turns, Route.Sketch.Terminal(end))` tells the router which side of an obstacle to pass. A turn is a side hint, not the waypoint its `Route.Sketch.turns` docstring describes: the route bends only as far as the obstacle needs, so moving a turn further out buys no margin (a tag clearance to the obstacle does). Draw the sketch as a legal route: through its turns, at the route's width (for a pair, both traces and the gap between them), it keeps the clearance in force from all other copper. Copper laid inside its clearance from an illegal sketch is the sketch's fault, not the router's. Turns are read in the declaring circuit's frame. Report where the copper passed from the captured trace, not the turns.
 
 ### Route.Config and Route.Target
 

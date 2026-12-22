@@ -80,12 +80,16 @@ no measurement is unmeasured, not passing.
 - Length matching in sketches: JITX meanders within an envelope until the
   bound holds, so plan room, not length. Estimate each route's delay from
   its sketch (the path the router pulls tight, at each layer's structure
-  delay, plus via and pin models), checked on laid routes. Give a section
-  (a straight route between two control points, with room beside it no
-  sketch crosses) to every route needing delay to bring its group inside
-  the bound by more than the estimate's error, never the longest, sized by
-  `envelope_overhead`; others take `0`. Lay section ends, then routes;
-  evaluate (`issues_all`), repair and re-evaluate. `UnsquiggledRoute`
+  delay, plus via and pin models). Give a section (a straight route
+  between two control points, with room beside it no sketch crosses) to
+  every route that must gain delay for its group to sit inside the bound
+  by more than the estimate's error (half the bound's width at most),
+  never the longest member, sized by `envelope_overhead`; others take
+  `0`. The error is the largest gap between estimate and `issues_all` on
+  routes already laid; on a first plan take a few ps and correct it after
+  the first evaluation. Lay section ends, then routes, in batches of tens
+  (`jitx-design-session`, Limitations); evaluate (`issues_all`), repair
+  and re-evaluate. `UnsquiggledRoute`
   means no room.
 
 Expect to write solvers as project scripts, each writing its decisions to

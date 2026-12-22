@@ -6,7 +6,7 @@ description: "Use when the user asks to check a layout in a live JITX design ses
 # JITX Layout Checks
 
 Read the open layout of a live design back and check it: after every batch
-of layout requests, after every re-tune, after the user edits the layout,
+of layout requests, after every repair, after the user edits the layout,
 and before calling a layout done. The scripts run through `jitx design exec`
 in a design session; starting, waiting for and stopping one is
 [`jitx-design-session`](../jitx-design-session/SKILL.md#session), and every repair is `jitx-interactive-layout`. `<skill>` below

@@ -42,7 +42,8 @@ Work around these and say where they affected the result.
   `jitx`: test `hasattr(rd.layout, "route_ends")`. Otherwise take pads
   from `provide`/`require`, rules from the source, and list routes to tag.
 - Length matching can stall the session when many routes meander at
-  once; `references/si-pnr.md` gives the order that avoids it.
+  once: give envelopes only where `references/si-pnr.md` puts sections,
+  and send them in batches of tens.
 
 ## Session
 
@@ -88,7 +89,7 @@ Signatures, handles, rejection kinds, tree paths: [`references/api.md`](referenc
 
 ## Check after every batch
 
-Accepted is not done: after every batch and every re-tune, read the
+Accepted is not done: after every batch and every repair, read the
 layout back and check it with `jitx-layout-checks` in the same session.
 Run a scorer of your own every batch for anything else you optimize.
 

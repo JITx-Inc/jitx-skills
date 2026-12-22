@@ -84,7 +84,7 @@ jitx design session --stop my_pkg.main.MyDesign
     the session before you send another.
   - A session can lose its connection with all of this kept: on a large
     design the session's own handling of one request can hold the loop.
-    Restart, send the step in smaller requests, and if it still drops,
+    Restart, read back what the runtime kept, send the rest in smaller requests, and if it still drops,
     stop looking for the fault in your script: `jitx-bug-report`.
 - To restart a session, stop it and read the result as written.
   `stopped: True` means a session took the request. `stopped: False`

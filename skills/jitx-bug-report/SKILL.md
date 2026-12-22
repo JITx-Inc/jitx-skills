@@ -38,9 +38,9 @@ Versions: jitx <jitx --version>, runtime <"version" from jitx runtime introspect
 
 `jitx support bundle` zips the project folder, with the saved layout under `designs/` and `.jitx/` (it leaves out `.git`, virtual environments, caches, directories named `build` or `dist`, `.env` and key files, files over 50 MB, and names listed in `exclude` under `[tool.jitx]` in `pyproject.toml`); the runtime's state and config; environment variables including `HOME`, `USER`, `PATH` and `SHELL`, and OS details; and the user's JITX account name, email, team name and device id.
 
-Always offer a bundle. In one message, show the report, say in a sentence what a bundle holds, and ask the user to choose, with the first as the default:
+Always offer a bundle. In one message, show the report, say in a sentence what a bundle holds, and ask the user to choose, with the first marked as the default:
 
-1. File it with the bundle uploaded to JITX (`--submit --project <project root>`). This is the default: offer it first and mark it so.
+1. File it with the bundle uploaded to JITX (`--submit --project <project root>`).
 2. File it, and build the bundle on this machine for the user to send over their own secure channel (`--project <project root>`, no `--submit`). The ticket text then also gives the bundle's local path.
 3. File the report text only (neither flag).
 
