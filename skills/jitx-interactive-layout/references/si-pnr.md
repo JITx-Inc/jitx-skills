@@ -70,10 +70,12 @@ no measurement is unmeasured, not passing.
   pair: `pair_insertion` near the pads, `pair_point`s along the path, an
   insertion near the far pads, on the pair's structure. Two single routes
   that meet the skew bound are not a coupled pair: if coupling fails, say
-  so as a failure with what blocked it. Matching corrects P/N skew before
-  group skew, so keep the pad-to-insertion legs equal. An assignment
-  re-solve does not track insertion invert state, and `invert` cannot be
-  read back: run [`layout_checks.py`](../../jitx-layout-checks/scripts/layout_checks.py) `-f pair_sides` and act on each row as
+  so as a failure with what blocked it. Plan P/N skew apart from group
+  skew, and keep the pad-to-insertion legs equal: the router deskews the
+  short leg in an enveloped coupled section between pair points, with
+  clear room one bump high, so plan the group against the deskewed leg.
+  An assignment re-solve does not track insertion invert state, and
+  `invert` cannot be read back: run [`layout_checks.py`](../../jitx-layout-checks/scripts/layout_checks.py) `-f pair_sides` and act on each row as
   `api.md` (Differential pairs) says for its state.
 - Vias by the via plan (`general-pnr.md`): each signal's vias next to its
   end pads, the same transitions for every signal of a group.
