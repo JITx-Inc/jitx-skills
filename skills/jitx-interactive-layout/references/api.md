@@ -178,7 +178,9 @@ pair_point(origin_control, (x, y), rotation, layer, *, turns=None,
   away from the component, at the nearest clear spot, with sides chosen so
   the traces do not cross. Refused if there is no room.
 - `pair_point` continues the coupled route from an insertion or another pair
-  point. End a pair route at a second insertion near the far pads.
+  point. Its `origin_control` is that control point itself, not one of its
+  ends: a `:front` origin is refused with `invalid-origin`. End a pair
+  route at a second insertion near the far pads.
 - To build a pair route from both ends, place an insertion and its pair
   points at each end, then join the last pair point of each chain with
   `route(a.front, b.front, layer)`, where `a` and `b` are the handles'
