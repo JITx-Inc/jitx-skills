@@ -364,9 +364,9 @@ Fix, in order:
    class of the land pattern, or, after a generated land pattern is built,
    on each surface pad of a part with more than two pads:
    `for _, pad in jitx.inspect.visit(landpattern, Pad): set_end_entries(pad)`.
-   A rebuild makes new pads and drops entries set before it. Then rebuild
-   the design and restart the session. Existing routes then end at an
-   entry point with no new request.
+   A rebuild makes new pads and drops entries set before it. Then stop the
+   session, rebuild the design and start the session again. Existing
+   routes then end at an entry point with no new request.
 2. Entry sets where a route ends, not which way it leaves. A route that
    approaches from beside the pad attaches to the nearer entry point and
    can still cross the long side there. Requesting it again with `turns`

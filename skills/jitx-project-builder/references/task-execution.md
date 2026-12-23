@@ -48,7 +48,7 @@ Then run `jitx-code-review` on the files the task touched, or the Don'ts pass wh
 
 ### Step 5: Fix and rerun
 
-Rerun Step 3's command after any change. Rerun `jitx-code-review` when a fix touches code it flagged.
+Rerun Step 3's command after the fixes. Rerun `jitx-code-review` when a fix touches code it flagged.
 
 ### Step 6: Return
 

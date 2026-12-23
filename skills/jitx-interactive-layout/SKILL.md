@@ -107,7 +107,8 @@ Run a scorer of your own every batch for anything else you optimize.
 2. Floorplan by blocks, connectors on their edges facing out
    (`general-pnr.md`, Floorplan by blocks). Place the circuit before its
    parts: give each block's circuit a placement in the source (`.at(x, y)`
-   at its region's origin) and rebuild. A component in a circuit with no
+   at its region's origin) and rebuild, with the session stopped
+   (`jitx-design-session`, Limitations). A component in a circuit with no
    placement of its own (`.at(floating=True)`) has no frame, and its
    placement and the user's moves are lost when the session restarts. Say
    which circuits you placed.

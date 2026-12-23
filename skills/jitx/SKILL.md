@@ -38,6 +38,8 @@ Commands are bash (Windows PowerShell forms: `jitx-install` [Supported versions]
 
 ### Build safety: don't parallelize same-design work
 
+Stop a design's session before building it: a build with the session up can drop it (`jitx-design-session`, Limitations).
+
 Concurrent builds of one design share cache and output: sequence them. Different designs in one project are generally safe: the runtime serializes them.
 
 ## Visualizers
@@ -46,12 +48,12 @@ Concurrent builds of one design share cache and output: sequence them. Different
 
 ## Writing good code
 
-These hold for every JITX skill.
+These hold for every JITX skill, on all the project's code except probes and the scripts copied from this skill. A probe, a script run against a session only to read the board back, goes in `.jitx/probes/` and gets none of them. Run the checks when a piece of work's code is written (in `jitx-project-builder`, at each task and gate), not after each edit.
 
 - **Annotate every function's parameters and return type**, including test methods (`-> None`). No `# type: ignore` and no `# pyright:` comments: narrow, assert or annotate instead.
 - **Run pyright inside the project's environment.** Without `jitx` in the interpreter, pyright reports `Import "jitx" could not be resolved`: never "fix" the imports. From outside the venv, point pyright at it with `[tool.pyright] venvPath`/`venv` or `pyright --pythonpath`.
-- **Commit a ruff config and run ruff from the project root.** Set `line-length` explicitly if the project emits Python. `RUF012` flags class-body port arrays (`GND = [Port() for _ in range(n)]`): silence it per file in `[tool.ruff.lint.per-file-ignores]` with a comment. Moving the ports into `__init__` breaks the component.
-- **Copy `scripts/check.py` and `scripts/grep_gates.py` from this skill into the project's `scripts/`** and run `python scripts/check.py <ns>/` before calling work done. It runs ruff, ruff format, pyright, the grep gates and, with `--build`, a build. How to disposition a gate hit: `jitx-project-builder` [`references/completion-blocks.md`](../jitx-project-builder/references/completion-blocks.md).
+- **Commit a ruff config and run ruff from the project root.** Exclude `.jitx` in it (`extend-exclude = [".jitx"]`). Set `line-length` explicitly if the project emits Python. `RUF012` flags class-body port arrays (`GND = [Port() for _ in range(n)]`): silence it per file in `[tool.ruff.lint.per-file-ignores]` with a comment. Moving the ports into `__init__` breaks the component.
+- **Copy `scripts/check.py` and `scripts/grep_gates.py` from this skill into the project's `scripts/`** and run `python scripts/check.py <ns>/` before calling work done, and `python scripts/check.py scripts/` when the project keeps session scripts there. It runs ruff, ruff format, pyright, the grep gates and, with `--build`, a build. How to disposition a gate hit: `jitx-project-builder` [`references/completion-blocks.md`](../jitx-project-builder/references/completion-blocks.md).
 - **Review by the size of the work.** Run `jitx-code-review` on complete-board tasks and on single-task work the user asks to review, or that models a component, generates design objects from a file or table, or spans modules. Review other work against the Don'ts below, after `check.py` passes, and say so in the completion.
 - **Tests are scaffolding.** Test freely in `jitx.test.TestCase` (`python -m unittest discover -s tests`), with expected values from a datasheet, report, standard, requirement or formula, never the code; test designs set `parts_lock = Lock(mode=LockMode.OFF)`. Finally, delete your scaffolding tests and report what they checked and that they passed. User-requested or pre-existing tests and `TestDesign` harnesses stay. The checks that stay are `check.py`, every design build (`jitx build-all`) and a generator's `--check`.
 

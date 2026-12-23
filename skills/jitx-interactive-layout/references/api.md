@@ -210,7 +210,7 @@ pair_point(origin_control, (x, y), rotation, layer, *, turns=None,
     `position`.
   - `swapped`, no second insertion, placed in code: `update_control` takes
     only control points the runtime made. Change `invert=` in the source
-    and rebuild.
+    and rebuild, with the session stopped.
   - `legs_missing`: read `reason`. `no route on the p end` (or `n`): route
     that leg. `the p leg is not routed` (or `n`): its route exists and is
     blocked, so clear what blocks it and add no second route. Then run the

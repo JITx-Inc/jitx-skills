@@ -24,12 +24,17 @@ Work around these and say where they affected the result.
   so can ten per batch with a `sync` between, or one batch of envelope
   changes. No safe size is known: keep batches to tens, and after a drop
   restart and read back before resending; the runtime keeps the batch.
+- Building the design while its session is up can drop the session
+  (seen twice with `jitx build` on a board with a 1,369-ball FPGA, jitx
+  4.8.1, runtime 4.8.0). Stop the session before any build of the
+  design, `check.py --build` and `jitx build-all` included, and start it
+  again after.
 
 ## Session
 
 ```bash
 mkdir -p .jitx
-jitx design build my_pkg.main.MyDesign        # once, if exec reports the board outdated
+jitx design build my_pkg.main.MyDesign        # if exec reports the board outdated: stop the session first
 # One command line: the session in the background, its pid kept for a restart.
 jitx design session my_pkg.main.MyDesign > .jitx/my_pkg.main.MyDesign.log 2>&1 & echo $! > .jitx/my_pkg.main.MyDesign.pid
 jitx design session --ready my_pkg.main.MyDesign              # under a time limit; ready: True once scripts can run
@@ -57,6 +62,9 @@ jitx design session --stop my_pkg.main.MyDesign
   report. The return value prints as JSON; keep it small.
 - `exec` does not put the script's folder on the import path; add it with
   `sys.path.insert`.
+- A script that only reads the board to answer a question is a probe:
+  keep it in `.jitx/probes/`, outside the code checks and the review
+  (base `jitx` skill, Writing good code).
 - A session that stops answering loses its connection to the runtime: a
   busy session looks the same as a stuck one. The script in flight fails
   or its `exec` never returns, and every later `exec` fails with
