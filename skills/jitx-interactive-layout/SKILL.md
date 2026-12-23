@@ -87,6 +87,22 @@ Board-absolute mm and degrees CCW; layer 0 is top, `-1` is bottom.
 
 Signatures, handles, rejection kinds, tree paths: [`references/api.md`](references/api.md).
 
+## Layout tools
+
+Install `jitxlib-layout-tools` in the project's venv
+(`uv pip install jitxlib-layout-tools`) and read its README before
+planning. It does the session work this skill describes as calls and the
+`jitx-layout` command:
+
+- `jitx-layout ends DESIGN --nets 'NET*'` gives the keys a route starts
+  and ends at, and `jitx-layout pair-end DESIGN CP --to CP` the end of a
+  pair point to continue from. Use them rather than reading the board dump.
+- `plan`, `size`, `lay` and `evaluate` match length in one batch: sketch
+  every route, size sections from length estimates, lay the plan in one
+  step, then measure once.
+- `session`, `exec`, `report`, `clearance` and `render` start and run the
+  session, read the layout back and draw a region.
+
 ## Check after every batch
 
 Accepted is not done: after every batch and every repair, read the
