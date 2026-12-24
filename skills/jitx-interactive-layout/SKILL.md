@@ -92,25 +92,33 @@ Signatures, handles, rejection kinds, tree paths: [`references/api.md`](referenc
 `jitxlib-layout-tools` makes these requests for you, as Python calls and
 the `jitx-layout` command. Install it in the project's venv
 (`jitx-install`, Supported versions) and read its README before
-planning. If it does not install, make the requests yourself as this
-skill describes.
+planning: `python -c "import importlib.metadata as m;
+print(m.metadata('jitxlib-layout-tools').get_payload())"` prints it. If
+it does not install, make the requests yourself as this skill describes.
 
 - Plan in sketches, lay in batches, measure once. `ends` and `pair-end`
   give the keys to write the plan with, `plan` turns routes already laid
   into one, `size` sizes its sections from length estimates, `lay` lays
-  it (`--chunk N`, in tens as above), and `evaluate` measures the
-  constraint groups on the nets you name. Run the check below after
-  `lay`, as after any batch.
-- `relay` repairs laid lines: it deletes each line's routes and points and
-  lays the line again, routes and points the user drew in the board editor
-  included. On a board the user has edited, run it with `--dry-run` first
-  and ask before deleting anything your own results did not make (Edit,
-  below).
+  it and `relay` repairs laid lines (both with `--chunk N`, in tens as
+  above), and `evaluate --clearance` measures the constraint groups on the
+  nets you name and the clearance of their copper. Run the check below
+  after `lay`, as after any batch.
+- `lay` and `relay` delete and change routes the user drew in the board
+  editor as well as yours. `lay` deletes the route of every plan line with
+  both a `route` and a `section` and lays the section in its place, and
+  gives every other line with a `route` the envelope `size` set. `relay`
+  deletes each named line's routes and points and lays the line again.
+  Before `lay` on a board with routes you did not lay in this task, list
+  those lines from the sized plan and ask the user. Before every `relay`,
+  run it with `--dry-run` and show the user its `would_delete`, unless
+  every key in it was printed by a read you took after your own `lay`
+  (Edit, below).
 - Read the exit code before the output, and the last line on stderr (a
   JSON status) for why. Exit 5 means the step ran and `ok` is false: read
-  `reasons`. Exit 3 or 4 means the session timed out or dropped and
-  `jitx-layout` restarted it. The README gives every code and how to
-  finish a cut-off `lay` or `relay`.
+  `reasons`. Exit 3 means the step ran past its time limit and 4 that the
+  session dropped; `jitx-layout` then restarts the session, and `restart`
+  in the status says whether it did. The README gives every code and how
+  to finish a cut-off `lay` or `relay`.
 - `session`, `exec`, `report`, `clearance` and `render` start and run the
   session, read the layout back and draw a region.
 
