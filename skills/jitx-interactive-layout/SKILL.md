@@ -95,48 +95,22 @@ the `jitx-layout` command. Install it in the project's venv
 planning. If it does not install, make the requests yourself as this
 skill describes.
 
-- `jitx-layout ends DESIGN --nets 'NET*'` gives the keys a route starts
-  and ends at, and `jitx-layout pair-end DESIGN CP --to CP` the end of a
-  pair point to continue from. Use them rather than reading the board dump.
-  The keys they print for points, vias and routes the session made
-  (`DQS0@1.65,-6.4`) hold from one step to the next; one printed with `#n`
-  holds only within the step that read it, and a moved point takes a new
-  key, so read `ends` again. Write a plan with the keys they print: a
-  runtime tree key (`_Links__session...`, `_Capture__link...`) is refused
-  unless it is the key they print.
-- Write the plan from your sketches in the README's format (`plan` turns
-  routes already laid into one). `size` sizes its sections from length
-  estimates, `lay` lays it, and `evaluate` measures once. Pass `--chunk N`
-  to `lay` and `relay`, keeping to tens as above: without it `lay` sends
-  each phase as one batch. `evaluate` reports `ok` only when every
-  constraint group on the nets given to `--nets` is met (a missing
-  connection counts as not met), no route on those nets is blocked, and
-  at least one group is in scope. Run the check below after `lay`, as after any batch.
-- `relay DESIGN PLAN --lines NAME...` repairs laid lines: it deletes every
-  route and point the runtime made on each line's chain, routes and points
-  the user drew in the board editor included, lays the lines again from
-  the plan and reads them back. `--drop` only deletes, and `--dry-run`
-  lists the keys it would delete and sends nothing. On a board the user
-  has edited, run `--dry-run` first, compare its keys with what your own
-  `lay` and `relay` results made, and ask before deleting anything else
-  (Edit, below). `relay` cannot spare one object: a line whose hand-drawn
-  part the user wants kept, repair with your own requests.
-- `lay` refuses the whole plan, sending nothing, when a line that names no
-  `route` is already laid (a session route joins its ends, or a point
-  already sits at its section ends); relay those lines. A line that names
-  a `route`, as `plan` writes them, keeps that route.
+- Plan in sketches, lay in batches, measure once. `ends` and `pair-end`
+  give the keys to write the plan with, `plan` turns routes already laid
+  into one, `size` sizes its sections from length estimates, `lay` lays
+  it (`--chunk N`, in tens as above), and `evaluate` measures the
+  constraint groups on the nets you name. Run the check below after
+  `lay`, as after any batch.
+- `relay` repairs laid lines: it deletes each line's routes and points and
+  lays the line again, routes and points the user drew in the board editor
+  included. On a board the user has edited, run it with `--dry-run` first
+  and ask before deleting anything your own results did not make (Edit,
+  below).
 - Read the exit code before the output, and the last line on stderr (a
-  JSON status) for why:
-  - 5: `ok` is false; `reasons` says why, for example a line refused or
-    not laid, a group not met, or another line's route the new copper left
-    blocked. When it names section ends an earlier relay left
-    (`carried_missing`), look with `ends` for any still on the board and
-    delete it, rather than running the relay again.
-  - 4 (the session dropped) or 3 (time limit): `jitx-layout` restarts the
-    session. Run the same `relay` again, and it finishes what the cut-off
-    call left; after `lay`, `relay` the plan's lines instead of laying
-    them again. A session can drop during any relay.
-  - 6: no session is running. 1: the step raised; `error` names it.
+  JSON status) for why. Exit 5 means the step ran and `ok` is false: read
+  `reasons`. Exit 3 or 4 means the session timed out or dropped and
+  `jitx-layout` restarted it. The README gives every code and how to
+  finish a cut-off `lay` or `relay`.
 - `session`, `exec`, `report`, `clearance` and `render` start and run the
   session, read the layout back and draw a region.
 
