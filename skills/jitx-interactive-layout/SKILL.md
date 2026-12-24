@@ -113,13 +113,16 @@ skill describes.
   the session laid for them, lays them again from the plan and reads them
   back (`--chunk` as for `lay`). `--drop` only deletes, and `--dry-run`
   lists what it would delete, routes drawn by hand on the line included.
-  A session can drop during a pair line's relay (`jitx-layout` then
-  restarts it): run the same `relay` again, and it finishes what the
-  cut-off call left. After a drop during `lay`, `relay` the plan's lines
-  rather than laying them again.
-- `jitx-layout` exits 5 when `lay`, `relay` or `evaluate` returns `ok`
-  false, with its `reasons` in the last line on stderr, and 6 when no
-  session is running. Read the exit code before the output.
+  A session can drop during a relay (`jitx-layout` then restarts it): run
+  the same `relay` again, and it finishes what the cut-off call left.
+  After a drop during `lay`, `relay` the plan's lines; `lay` refuses a
+  line already laid.
+- `jitx-layout` exits 5 when `lay`, `relay`, `evaluate` or `clearance`
+  returns `ok` false, with its `reasons` in the last line on stderr: a
+  line not laid, a group not met, or another line's route the new copper
+  left blocked (`blocked_after`). It exits 6 when no session is running,
+  and 1 when the step raised, naming the error. Read the exit code before
+  the output.
 - `session`, `exec`, `report`, `clearance` and `render` start and run the
   session, read the layout back and draw a region.
 
