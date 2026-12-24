@@ -107,25 +107,31 @@ skill describes.
 - Write the plan from your sketches in the README's format (`plan` turns
   routes already laid into one). `size` sizes its sections from length
   estimates, `lay` lays it, and `evaluate` measures once. Pass `--chunk N`
-  to `lay` and `relay`, keeping to tens as above: without it each phase
-  goes as one batch. `evaluate` reports `ok` only when every constraint
-  group on the nets given to `--nets` is met (a missing connection counts
-  as not met), no route on those nets is blocked, and at least one group
-  is in scope. Run the check below after `lay`, as after any batch.
+  to `lay` and `relay`, keeping to tens as above: without it `lay` sends
+  each phase as one batch. `evaluate` reports `ok` only when every
+  constraint group on the nets given to `--nets` is met (a missing
+  connection counts as not met), no route on those nets is blocked, and
+  at least one group is in scope. Run the check below after `lay`, as after any batch.
 - `relay DESIGN PLAN --lines NAME...` repairs laid lines: it deletes every
   route and point the runtime made on each line's chain, routes and points
   the user drew in the board editor included, lays the lines again from
   the plan and reads them back. `--drop` only deletes, and `--dry-run`
-  lists what would be deleted and sends nothing. On a board the user has
-  edited, run `--dry-run` first and ask before deleting anything you did
-  not make (Edit, below).
-- `lay` refuses the whole plan, sending nothing, when any line in it is
-  already laid; repair laid lines with `relay`.
+  lists the keys it would delete and sends nothing. On a board the user
+  has edited, run `--dry-run` first, compare its keys with what your own
+  `lay` and `relay` results made, and ask before deleting anything else
+  (Edit, below). `relay` cannot spare one object: a line whose hand-drawn
+  part the user wants kept, repair with your own requests.
+- `lay` refuses the whole plan, sending nothing, when a line that names no
+  `route` is already laid (a session route joins its ends, or a point
+  already sits at its section ends); relay those lines. A line that names
+  a `route`, as `plan` writes them, keeps that route.
 - Read the exit code before the output, and the last line on stderr (a
   JSON status) for why:
-  - 5: `ok` is false; `reasons` says why (a line refused or not laid, a
-    group not met, another line's route the new copper left blocked, a
-    clearance short).
+  - 5: `ok` is false; `reasons` says why, for example a line refused or
+    not laid, a group not met, or another line's route the new copper left
+    blocked. When it names section ends an earlier relay left
+    (`carried_missing`), look with `ends` for any still on the board and
+    delete it, rather than running the relay again.
   - 4 (the session dropped) or 3 (time limit): `jitx-layout` restarts the
     session. Run the same `relay` again, and it finishes what the cut-off
     call left; after `lay`, `relay` the plan's lines instead of laying
