@@ -3,8 +3,9 @@
 # Scope: reading the open layout of a live design back and checking it with
 # the bundled scripts run through jitx design exec (layout_report.py,
 # layout_checks.py, layout_placement.py) and the sanity
-# pass, and reporting what was checked. Starting and stopping the session and
-# making repairs with rd.layout requests are jitx-interactive-layout's; rules
+# pass, and reporting what was checked. Starting and stopping the session is
+# jitx-design-session's, making repairs with rd.layout requests
+# jitx-interactive-layout's; rules
 # and constraints are the constraint skills'.
 goal: |
   An engineer with a laid-out board in a live design asks whether it is

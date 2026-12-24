@@ -21,6 +21,7 @@ Bundle 2.1.0 targets JITX 4.8. This table is the only place the skills name supp
 | `jitxexamples` | 2.3.0 | `--no-deps "jitxexamples>=2.3,<2.4"` (Step 1) |
 | `jitxlib-mechanical`, mechanical CAD only | 0.3.0 | `pip install "jitxlib-mechanical==0.3.0"` (`jitx-mechanical`) |
 | `jitxlib-step`, board STEP export only | 0.2.0 | `pip install "jitxlib-step==0.2.0"` (`jitx-mechanical`) |
+| `jitxlib-layout-tools`, interactive layout only | 0.1.0 | `pip install "jitxlib-layout-tools>=0.1,<0.2"` (`jitx-interactive-layout`); it requires `jitx>=4.8.1,<4.9` |
 
 - Every name the skills tell you to import resolves on these package releases, and every docs.jitx.com URL they give returned a page when checked for this bundle.
 - Observed results in the skills (measured values, messages, what a build realized or rejected) come from pre-release builds or earlier releases and were not re-run on these releases, so your install can behave differently.

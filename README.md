@@ -271,6 +271,7 @@ jitx-skills/
 │   ├── jitx-design-session/
 │   ├── jitx-interactive-layout/
 │   ├── jitx-layout-checks/
+│   │   ├── references/               # read-back.md
 │   │   └── scripts/                  # layout_report.py, layout_checks.py, layout_placement.py
 │   ├── jitx-layout-constraints/
 │   ├── jitx-interconnect-constraints/

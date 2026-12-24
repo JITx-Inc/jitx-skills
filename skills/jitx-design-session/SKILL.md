@@ -24,9 +24,8 @@ Work around these and say where they affected the result.
   so can ten per batch with a `sync` between, or one batch of envelope
   changes. No safe size is known: keep batches to tens, and after a drop
   restart and read back before resending; the runtime keeps the batch.
-- Building the design while its session is up can drop the session
-  (seen twice with `jitx build` on a board with a 1,369-ball FPGA, jitx
-  4.8.1, runtime 4.8.0). Stop the session before any build of the
+- Building the design while its session is up can drop the session.
+  Stop the session before any build of the
   design, `check.py --build` and `jitx build-all` included, and start it
   again after.
 

@@ -86,9 +86,10 @@ no measurement is unmeasured, not passing.
   between two control points, with room beside it no sketch crosses) to
   every route that must gain delay for its group to sit inside the bound
   by more than the estimate's error (half the bound's width at most),
-  never the longest member, sized by `envelope_overhead`; others take
+  never the longest member of a skew group, sized by `envelope_overhead`; others take
   `0`. The error is the largest gap between estimate and `issues_all` on
-  routes already laid; on a first plan take 3 ps (the cap still applies)
+  routes already laid; on a first plan take 3 ps (48 of 53 sketch estimates on one
+  LPDDR4 byte-lane board were within it; the cap still applies)
   and correct it after the first evaluation. Lay section ends, then
   routes, in batches of tens (`jitx-design-session`, Limitations);
   evaluate (`issues_all`), repair and re-evaluate. `UnsquiggledRoute`

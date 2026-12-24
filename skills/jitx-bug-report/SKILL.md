@@ -44,7 +44,7 @@ Always offer a bundle. In one message, show the report, say in a sentence what a
 2. File it, and build the bundle on this machine for the user to send over their own secure channel (`--project <project root>`, no `--submit`). The ticket text then also gives the bundle's local path.
 3. File the report text only (neither flag).
 
-The message says that uploading a bundle is not an ITAR-compliant process, and that the report text is sent to JITX in every choice.
+The message says that uploading a bundle is not an ITAR-compliant process, and that the report text is sent to JITX in every choice. The default is a recommendation: a reply that names no choice ("yes, file it") gets the question again.
 
 Only the user's answer to this message counts, also when they agreed to a bundle or to filing earlier in the conversation. Until they answer, run no `jitx support` command except with `--help`. File only report text the user has seen: when their answer adds or changes a fact, put it in, show the finished report, and file on their yes to that text; the bundle choice they gave stands. File with the flags of their choice:
 
