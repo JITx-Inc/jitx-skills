@@ -89,10 +89,11 @@ Signatures, handles, rejection kinds, tree paths: [`references/api.md`](referenc
 
 ## Layout tools
 
-Install `jitxlib-layout-tools` in the project's venv
-(`uv pip install jitxlib-layout-tools`) and read its README before
-planning. It does the session work this skill describes as calls and the
-`jitx-layout` command:
+`jitxlib-layout-tools` makes the requests this skill describes as Python
+calls and the `jitx-layout` command. Install it in the project's venv
+(`jitx-install`, Supported versions) and read its README before
+planning. If it does not install, make the requests yourself as this
+skill describes.
 
 - `jitx-layout ends DESIGN --nets 'NET*'` gives the keys a route starts
   and ends at, and `jitx-layout pair-end DESIGN CP --to CP` the end of a
@@ -100,14 +101,18 @@ planning. It does the session work this skill describes as calls and the
   Its keys for points and routes the session made (`DQS0@1.65,-6.4`) hold
   from one step to the next, while a `_Links__session...` key holds only
   within one step; a moved point takes a new key, so read `ends` again.
-- `plan`, `size`, `lay` and `evaluate` match length in one batch: sketch
-  every route, size sections from length estimates, lay the plan in one
-  step, then measure once. `evaluate` reports `ok` only when every
-  constraint group on the plan's nets is met, a missing connection
-  included, and nothing is blocked.
+- Write the plan from your sketches in the README's format (`plan` turns
+  routes already laid into one). `size` sizes its sections from length
+  estimates, `lay` lays it (`--chunk N` requests per batch: keep to
+  tens, as above), and `evaluate` measures once. `evaluate` reports `ok`
+  only when every constraint group on the nets given to `--nets` is met,
+  a missing connection included, nothing is blocked, and at least one
+  group is in scope.
 - `relay DESIGN PLAN --lines NAME...` repairs laid lines: it deletes what
   the session laid for them, lays them again from the plan and reads them
-  back. `--drop` only deletes.
+  back. `--drop` only deletes. A session can drop during a pair line's
+  relay (`jitx-layout` then restarts it): run the same `relay` again, and
+  it finishes what the cut-off call left.
 - `session`, `exec`, `report`, `clearance` and `render` start and run the
   session, read the layout back and draw a region.
 
