@@ -98,31 +98,39 @@ skill describes.
 - `jitx-layout ends DESIGN --nets 'NET*'` gives the keys a route starts
   and ends at, and `jitx-layout pair-end DESIGN CP --to CP` the end of a
   pair point to continue from. Use them rather than reading the board dump.
-  Its keys for points, vias and routes the session made (`DQS0@1.65,-6.4`)
-  hold from one step to the next; one printed with `#n` holds only within
-  the step that read it, and a moved point takes a new key, so read `ends`
-  again. A plan that names a `_Links__session...` key is refused.
+  The keys they print for points, vias and routes the session made
+  (`DQS0@1.65,-6.4`) hold from one step to the next; one printed with `#n`
+  holds only within the step that read it, and a moved point takes a new
+  key, so read `ends` again. Write a plan with the keys they print: a
+  runtime tree key (`_Links__session...`, `_Capture__link...`) is refused
+  unless it is the key they print.
 - Write the plan from your sketches in the README's format (`plan` turns
   routes already laid into one). `size` sizes its sections from length
-  estimates, `lay` lays it (`--chunk N` requests per batch: keep to
-  tens, as above), and `evaluate` measures once. `evaluate` reports `ok`
-  only when every constraint group on the nets given to `--nets` is met,
-  a missing connection included, nothing is blocked, and at least one
-  group is in scope.
-- `relay DESIGN PLAN --lines NAME...` repairs laid lines: it deletes what
-  the session laid for them, lays them again from the plan and reads them
-  back (`--chunk` as for `lay`). `--drop` only deletes, and `--dry-run`
-  lists what it would delete, routes drawn by hand on the line included.
-  A session can drop during a relay (`jitx-layout` then restarts it): run
-  the same `relay` again, and it finishes what the cut-off call left.
-  After a drop during `lay`, `relay` the plan's lines; `lay` refuses a
-  line already laid.
-- `jitx-layout` exits 5 when `lay`, `relay`, `evaluate` or `clearance`
-  returns `ok` false, with its `reasons` in the last line on stderr: a
-  line not laid, a group not met, or another line's route the new copper
-  left blocked (`blocked_after`). It exits 6 when no session is running,
-  and 1 when the step raised, naming the error. Read the exit code before
-  the output.
+  estimates, `lay` lays it, and `evaluate` measures once. Pass `--chunk N`
+  to `lay` and `relay`, keeping to tens as above: without it each phase
+  goes as one batch. `evaluate` reports `ok` only when every constraint
+  group on the nets given to `--nets` is met (a missing connection counts
+  as not met), no route on those nets is blocked, and at least one group
+  is in scope. Run the check below after `lay`, as after any batch.
+- `relay DESIGN PLAN --lines NAME...` repairs laid lines: it deletes every
+  route and point the runtime made on each line's chain, routes and points
+  the user drew in the board editor included, lays the lines again from
+  the plan and reads them back. `--drop` only deletes, and `--dry-run`
+  lists what would be deleted and sends nothing. On a board the user has
+  edited, run `--dry-run` first and ask before deleting anything you did
+  not make (Edit, below).
+- `lay` refuses the whole plan, sending nothing, when any line in it is
+  already laid; repair laid lines with `relay`.
+- Read the exit code before the output, and the last line on stderr (a
+  JSON status) for why:
+  - 5: `ok` is false; `reasons` says why (a line refused or not laid, a
+    group not met, another line's route the new copper left blocked, a
+    clearance short).
+  - 4 (the session dropped) or 3 (time limit): `jitx-layout` restarts the
+    session. Run the same `relay` again, and it finishes what the cut-off
+    call left; after `lay`, `relay` the plan's lines instead of laying
+    them again. A session can drop during any relay.
+  - 6: no session is running. 1: the step raised; `error` names it.
 - `session`, `exec`, `report`, `clearance` and `render` start and run the
   session, read the layout back and draw a region.
 
