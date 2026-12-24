@@ -349,6 +349,12 @@ ConstraintQuery(obj, layer, other=None, effects=())
 - `ResolvedConstraints`: `applied` (one `AppliedConstraint` per effect
   kind, with `rule`, `kind`, `effect`), `trace_width` (None for a pair),
   `clearance` (None for one object).
+- A user-defined effect
+  ([defining one](../../jitx-layout-constraints/SKILL.md#user-defined-effects))
+  is the `effect` of an `applied` entry whose `kind` is `user`. Ask for it
+  with `effects=[MyEffect]`; no entry means no rule matched. A one-condition
+  rule answers a query without `other=`. A two-condition rule needs `other=`:
+  the object of its first condition as `obj`, of its second as `other`.
 - `rule.name` is None without `name=`: tell rules apart by
   `rule.priority` and `effect`.
 - `trace_width` and `clearance` are the values in force. `applied` can

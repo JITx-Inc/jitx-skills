@@ -1,6 +1,6 @@
 ---
 name: jitx-layout-constraints
-description: "Use when the user asks for design rules, or for the layout to meet an electrical requirement: isolation between domains, voltage clearance, current capacity, noise coupling, return paths. Covers default width, clearance and relief; net classes by tag (power, RF, sense, high voltage); net-to-net, trace-to-pour, hole, board-edge, per-layer and heavy-copper clearance; pour rules (relief, direct connect, sliver removal); via stitching as a rule; via fencing of a pour outline, an antipad or a coplanar line; applying routing structures by tag; escape width to fit a QFN, BGA or fine-pitch pad; verifying a rule applied, or why it did not. Fab minimums, stackups, vias and routing-structure definitions belong to jitx-substrate-modeler ('set fabrication rules' means the fab floor); drawing copper and pours, slots, code-placed vias and realized-pour diagnosis to jitx-code-layout; decoupling and net wiring to jitx-circuit-builder; topology and timing to jitx-interconnect-constraints."
+description: "Use when the user asks for design rules, or for the layout to meet an electrical requirement: isolation between domains, voltage clearance, current capacity, noise coupling, return paths. Covers default width, clearance and relief; net classes by tag (power, RF, sense, high voltage); net-to-net, trace-to-pour, hole, board-edge, per-layer and heavy-copper clearance; pour rules (relief, direct connect, sliver removal); via stitching as a rule; via fencing of a pour outline, an antipad or a coplanar line; applying routing structures by tag; escape width to fit a QFN, BGA or fine-pitch pad; user-defined effects; verifying a rule applied, or why it did not. Fab minimums, stackups, vias and routing-structure definitions belong to jitx-substrate-modeler ('set fabrication rules' means the fab floor); drawing copper and pours, slots, code-placed vias and realized-pour diagnosis to jitx-code-layout; decoupling and net wiring to jitx-circuit-builder; topology and timing to jitx-interconnect-constraints."
 ---
 
 # JITX Layout Constraints
@@ -32,11 +32,11 @@ In the completion, give each rule one line on what fails on this board without i
 
 ## The rule system
 
-`design_constraint(c)` is a one-condition rule; `design_constraint(c1, c2)` a two-condition rule, matched in either order ([Design Constraints](https://docs.jitx.com/en/latest/essentials/physical_design/design-constraints.html)).
+`design_constraint(c)` is a one-condition rule; `design_constraint(c1, c2)` a two-condition rule ([Design Constraints](https://docs.jitx.com/en/latest/essentials/physical_design/design-constraints.html)). A clearance matches in either order; a user-defined effect is read with the first condition's object as `obj`.
 
 A condition is a `Tag` subclass declared at module scope (matching its subclasses too), a builtin (`IsTrace`, `IsPour`, `IsVia`, `IsPad`, `IsCopper`; conditions only, `Tags(IsTrace)` raises `TypeError`), `IsHole` (outline holes, cutouts and every via drill), `IsBoardEdge`, `OnLayer(i)` (0 top, -1 bottom), `AnyObject`, or a combination with `&`, `|` and `~`.
 
-A two-condition rule takes only `.clearance(mm)`; the rest (`.trace_width`, `.thermal_relief(gap_distance, spoke_width, num_spokes)`, stitching, fencing, routing structures) take one condition.
+A two-condition rule takes `.clearance(mm)`; the rest (`.trace_width`, `.thermal_relief(gap_distance, spoke_width, num_spokes)`, stitching, fencing, routing structures) take one condition; `.effect(...)` takes either.
 
 ### Priority
 
@@ -59,6 +59,10 @@ Higher `priority=` wins; at equal priority the more specific condition wins, obj
 Rules are found by walking the design tree: one at module scope, or built and dropped, does not exist. Board-wide rules go in the `Design`'s `self.rules = [...]`; a circuit's rules still apply board-wide.
 
 A tag on a `Net` reaches its traces, pours, pads, code-placed vias and `Copper`; on a `Pad`, `Landpattern` or `Component`, those pads; on a `Route`, its segments; on a `Pour` or `Via`, that object. `TopologyNet`, `Copper`, `Circuit` and `ControlPoint` also take tags; anything else, or a tag assigned outside a design context, warns and does nothing.
+
+### User-defined effects
+
+Where no builtin effect fits the need, define one: a `@dataclass(frozen=True)` subclass of `UserConstraintEffect` (`jitx.constraints`) holding its parameters, attached with `.effect(MyEffect(...))`, one per class in a rule. JITX only reports which one applies: deliver the script that [reads it](../jitx-interactive-layout/references/api.md#reading-tags-and-constraints) and acts on it.
 
 ## Defaults and classes
 
