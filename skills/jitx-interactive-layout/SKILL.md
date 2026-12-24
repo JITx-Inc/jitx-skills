@@ -156,7 +156,7 @@ Board-absolute mm and degrees CCW; layer 0 is top, `-1` is bottom.
 | `via(defn, pad, (x, y), layer, force=False)` | Via routed from `pad`, nudged to a free spot unless `force` |
 | `route_point(origin, (x, y), layer)` | Control point routed from `origin` |
 | `pair_insertion((p, n), (x, y), rot, layer)`, `drop_pair_insertion`, `pair_point` | Diff-pair merge point and coupled continuation |
-| `region(Pour(ConvexHull([...], expand=), layer, rank=), net=)` | Pour, keepout, cutout |
+| `region(Pour(ConvexHull([...], expand=), layer, rank=), net=)` | Pour, keepout; a cutout goes in the design's code |
 | `modify`, `update_via`, `update_control`, `update_region`, `delete` | Change or remove |
 | `route_ends(start)` | Pads `start` can route to; `[]` once routed |
 | `tag(objs, MyTag())`, `untag`, `tags(obj, layer)`; `constraints(ConstraintQuery(obj, layer, other=))` | Tags; rules; width, clearance in force |
@@ -166,6 +166,10 @@ Board-absolute mm and degrees CCW; layer 0 is top, `-1` is bottom.
 - `place` and `delete` do not wait; `sync` after them.
 - `with rd.layout.batch() as b:` applies in order, all or nothing. A via or
   control point made in a batch can be used from the next batch.
+- Route a bundle that shares a lane in one batch. To hold it to a board
+  edge: [`jitx-code-layout`](../jitx-code-layout/SKILL.md#routes-along-an-edge).
+  When the outline changes, rebuild, restart the session, delete the
+  bundle's routes, `sync` and route it again.
 - A refused request raises `RequestRejected`; read its `message`.
 
 Signatures, handles, rejection kinds, read-back paths: `references/api.md`.

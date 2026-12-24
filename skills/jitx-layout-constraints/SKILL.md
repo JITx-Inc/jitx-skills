@@ -80,6 +80,7 @@ The coplanar cap: a board-wide clearance wider than a coplanar line's gap widens
 | Edge; slots, cutouts, drills | `(IsBoardEdge, AnyObject)`; `(IsHole, AnyObject)`, at protection rungs (`layout_edge_and_cutout`) |
 
 - `IsHole` matches via drills: a hole rule wider than a via's pad pulls pours back from every other-net via. A plated through-hole pad's drill is untested (`layout_edge_and_cutout`): measure it or list it open.
+- Holding a bundle to a board edge so ground takes the rest: [`jitx-code-layout`, routes along an edge](../jitx-code-layout/SKILL.md#routes-along-an-edge).
 - Why a pour comes back `Empty`: [`jitx-code-layout`, pours](../jitx-code-layout/SKILL.md#copper-pours-and-keepouts).
 
 A heavy copper layer needs wider traces and gaps (`layout_heavy_copper_layer`). Cite the stackup row whose copper makes it heavy; `heavy_layer_index(current.substrate)` finds it, `OnLayer(i)` selects it, `OnLayer.internal()` matches every inner layer. A floor at 1 loses, unreported, to every rule at 2 or above, so `heavy_layer_rules(layer, min_width, min_clearance, trace_to_pour, class_rules, exclude=...)` returns the floors plus a copy at 3, at the floor, of each rule passed whose value is below it: every `trace_width` and two-condition `clearance` at 2 or 3 whose first condition is one tag. An escape, protection or pad-side rule at 3 or above on that layer meets the floor itself, or is an open item.

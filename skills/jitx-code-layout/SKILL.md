@@ -1,6 +1,6 @@
 ---
 name: jitx-code-layout
-description: "Use when the user asks to write a fixed PCB layout in Python: place vias, and parts relative to another instance (Circuit.place), code routes through control points (RoutePoint, PairPoint, PairInsertion), Route.Sketch, Route.Config, a Route.Target taper, narrowing a route in a BGA field or a fine-pitch pad, escape or fanout geometry fixed by a stated number or pad geometry, a connector launch on its pad axis, serpentine or deskew settings on a matched section, thermal vias in an exposed pad, pours, keepouts, cutouts, Copper or OverlappableCopper (antennas, net ties), or reading the realized layout back (capture, Empty pours, 'Unable to find path'). Sorts control points between code and jitx-interactive-layout. Tag rules, escape width rules, stitching and fencing go to jitx-layout-constraints; stackups, vias and structure definitions to jitx-substrate-modeler; land-pattern mask, paste and thermal pads to jitx-component-modeler; nets and passives to jitx-circuit-builder; timing to jitx-interconnect-constraints."
+description: "Use when the user asks to write a fixed PCB layout in Python: place vias, and parts relative to others (Circuit.place), code routes through control points (RoutePoint, PairPoint, PairInsertion), Route.Sketch, Route.Config, a Route.Target taper, narrowing a route at a BGA or fine-pitch pad, escape or fanout geometry fixed by a stated number or pad geometry, a connector launch on its pad axis, serpentine or deskew settings, thermal vias in an exposed pad, pours, keepouts, holding a bundle to a board edge, cutouts, Copper or OverlappableCopper (antennas, net ties), or reading the realized layout back (capture, Empty pours, 'Unable to find path'). Sorts control points between code and jitx-interactive-layout. Tag rules, escape width rules, stitching and fencing go to jitx-layout-constraints; stackups, vias and structure definitions to jitx-substrate-modeler; land-pattern mask, paste and thermal pads to jitx-component-modeler; nets and passives to jitx-circuit-builder; timing to jitx-interconnect-constraints."
 ---
 
 # JITX Code Layout
@@ -85,6 +85,24 @@ Matched length is a timing constraint (`jitx-interconnect-constraints`), never a
 - Declare a pour in the circuit that owns its net. One declared in a parent on a child's net can be captured off that net, and a fence-tagged child pour joined to a parent's net fails at submit ("Key N does not exist in table").
 - `OverlappableCopper` connects only through the pads it overlaps; for the router to count two same-net pads joined by it, declare a [`VirtualConnection`](https://docs.jitx.com/en/latest/essentials/physical_design/creating-layouts-from-code.html#virtual-connections) (`jitx.virtual`); on a constrained path give it a `PinModel` with the leg's electrical delay, not one from its drawn length.
 - Shapes: `jitx.shapes.composites` first; `ShapelyGeometry(g)` wraps shapely, `.to_shapely()` converts back. Use only a non-empty `Polygon` or `MultiPolygon`. `.at(scale=(1, -1))` does not mirror: transform the geometry.
+
+### Routes along an edge
+
+To give ground, or ground and a supply side by side, the area a bundle crosses, hold the bundle to the board edge: a route keepout over the stretch it passes, less a lane along the edge, with the pours over it.
+
+```python
+bundle = edge_margin + sum(widths) + clearance * (len(widths) - 1)
+lane = bundle + 0.01  # 0.01 mm slack
+rest = stretch - edge_run.buffer(lane, quad_segs=64)  # shapely, both cut from the board outline
+rest = rest.buffer(-1.0).buffer(1.0)  # round the corners; use a smaller radius if rest is under 2 mm wide
+self.hold = KeepOut(ShapelyGeometry(orient(rest, 1.0)), LayerSet(layer), route=True)
+```
+
+- The router packs the bundle against the keepout, not the edge: more lane becomes a gap at the edge. `edge_margin` is `min_copper_edge_space`, plus the inset of a `signal_area`, whose boundary routes keep that space from too.
+- Compute the stretch, edge run and pours from the outline, never typed coordinates. `edge_run` extends at least one lane past `stretch` at each end, or the lane narrows there; measure `rest`'s distance to the board outline beside the lane, past both ends of the stretch, against `lane`. End the stretch short of the pads and vias where signals leave the lane. If a route of the bundle does not complete, end it further from them.
+- One `KeepOut` per polygon, clipped to the board, counter-clockwise (`shapely.geometry.polygon.orient`), split until the mean of its vertices lies on the board, with the parts overlapping by twice the corner radius.
+- On a board with several stackups, name a feature's layer by its stackup object, not an integer: `MySubstrate.stackup.<shared layer>`, or `MySubstrate.stackup.<stackup>.<conductor>` for one in a single stackup.
+- Route the bundle in one batch (`jitx-interactive-layout`), then check the capture: no route copper in the keepout, the outermost trace at the edge margin plus at most the lane's spare, each pour one piece.
 
 ## Thermal vias
 

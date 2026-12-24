@@ -10,7 +10,7 @@ print(inspect.getsource(jitx.run.layout.SyncBatch))"`).
 ```python
 from jitx.run.layout import RequestRejected, RouteSetting
 from jitx.copper import Pour
-from jitx.feature import KeepOut, Cutout
+from jitx.feature import KeepOut
 from jitx.shapes.hull import ConvexHull
 from jitx.layerindex import Side, LayerSet
 from jitx.placement import Placement
@@ -223,8 +223,16 @@ region(feature, *, origin=None, net=None)
 ```
 
 - `feature`: `Pour(shape, layer, rank=)`, `KeepOut(shape, LayerSet(...),
-  pour=, via=, route=)`, `Cutout(shape)`, or a surface feature. The shape is
-  a board-absolute shape or a `ConvexHull(anchors, expand=)`.
+  pour=, via=, route=)`, or a surface feature. The shape is
+  a board-absolute shape or a `ConvexHull(anchors, expand=)`. Put a cutout in
+  the design's code.
+- Give a keepout a counter-clockwise polygon on the board
+  ([Routes along an edge](../../jitx-code-layout/SKILL.md#routes-along-an-edge)).
+- An integer layer here counts the whole board's layers; in design code it
+  counts those at the shape's location. On a board with several stackups pass
+  the layer's stackup object in both.
+- Put a pad or via of its net inside every pour: without one it comes back
+  empty at the next capture.
 - `ConvexHull` anchors are pads, vias, control points, ports (all their
   pads) or components (all their pads). The runtime keeps the hull around
   them as they move. `expand` grows it; give it enough that thermal spokes

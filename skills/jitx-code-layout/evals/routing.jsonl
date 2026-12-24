@@ -33,3 +33,5 @@
 {"intent": "Define a fenced coplanar routing structure with two rows of fence vias on each side.", "expected_skill": "jitx-substrate-modeler", "ambiguous_with": ["jitx-layout-constraints", "jitx-code-layout"]}
 {"intent": "Drag this pair point 2 mm left in the board view and keep it there after the next build.", "expected_skill": "jitx-code-layout", "ambiguous_with": ["jitx-interactive-layout"]}
 {"intent": "Move the bend in the RF line by hand in the layout UI until it clears the shield can.", "expected_skill": "jitx-code-layout", "ambiguous_with": ["jitx-interactive-layout"]}
+{"intent": "Push the LED signals against the curved board edge with a route keepout so ground can fill the rest of the layer.", "expected_skill": "jitx-code-layout", "ambiguous_with": ["jitx-interactive-layout", "jitx-layout-constraints"]}
+{"intent": "The signal traces wander across the flex and cut up the ground pour; keep them along one side and split the freed area between ground and 5 V.", "expected_skill": "jitx-code-layout", "ambiguous_with": ["jitx-interactive-layout", "jitx-layout-constraints"]}
