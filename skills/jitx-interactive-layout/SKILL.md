@@ -97,9 +97,17 @@ planning. It does the session work this skill describes as calls and the
 - `jitx-layout ends DESIGN --nets 'NET*'` gives the keys a route starts
   and ends at, and `jitx-layout pair-end DESIGN CP --to CP` the end of a
   pair point to continue from. Use them rather than reading the board dump.
+  Its keys for points and routes the session made (`DQS0@1.65,-6.4`) hold
+  from one step to the next, while a `_Links__session...` key holds only
+  within one step; a moved point takes a new key, so read `ends` again.
 - `plan`, `size`, `lay` and `evaluate` match length in one batch: sketch
   every route, size sections from length estimates, lay the plan in one
-  step, then measure once.
+  step, then measure once. `evaluate` reports `ok` only when every
+  constraint group on the plan's nets is met, a missing connection
+  included, and nothing is blocked.
+- `relay DESIGN PLAN --lines NAME...` repairs laid lines: it deletes what
+  the session laid for them, lays them again from the plan and reads them
+  back. `--drop` only deletes.
 - `session`, `exec`, `report`, `clearance` and `render` start and run the
   session, read the layout back and draw a region.
 
