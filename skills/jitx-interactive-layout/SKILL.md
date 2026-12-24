@@ -110,9 +110,12 @@ it does not install, make the requests yourself as this skill describes.
   deletes each named line's routes and points and lays the line again.
   Before `lay` on a board with routes you did not lay in this task, list
   those lines from the sized plan and ask the user. Before every `relay`
-  that deletes (`--lines` or `--drop`), run it with `--dry-run`, show the
-  user its `would_delete` and ask: a key does not say who made the object,
-  and reads print the user's routes too (Edit, below).
+  that deletes (`--lines` or `--drop`), run it with `--dry-run` (a
+  `--forget-carried` goes on its own first), show the user its
+  `would_delete` and ask: a key does not say who made the object, and
+  reads print the user's routes too (Edit, below). `relay` cannot spare
+  one object, so when the user says no, leave that line and report it as
+  not done.
 - Read the exit code before the output, and the last line on stderr (a
   JSON status) for why. Exit 5 means the step ran and `ok` is false: read
   `reasons`. Exit 3 means the step ran past its time limit and 4 that the
