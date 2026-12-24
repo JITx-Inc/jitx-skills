@@ -89,8 +89,8 @@ Signatures, handles, rejection kinds, tree paths: [`references/api.md`](referenc
 
 ## Layout tools
 
-`jitxlib-layout-tools` makes the requests this skill describes as Python
-calls and the `jitx-layout` command. Install it in the project's venv
+`jitxlib-layout-tools` makes these requests for you, as Python calls and
+the `jitx-layout` command. Install it in the project's venv
 (`jitx-install`, Supported versions) and read its README before
 planning. If it does not install, make the requests yourself as this
 skill describes.
@@ -107,12 +107,12 @@ skill describes.
   tens, as above), and `evaluate` measures once. `evaluate` reports `ok`
   only when every constraint group on the nets given to `--nets` is met,
   a missing connection included, nothing is blocked, and at least one
-  group is in scope.
+  group is in scope; `reasons` says why it is false.
 - `relay DESIGN PLAN --lines NAME...` repairs laid lines: it deletes what
   the session laid for them, lays them again from the plan and reads them
-  back. `--drop` only deletes. A session can drop during a pair line's
-  relay (`jitx-layout` then restarts it): run the same `relay` again, and
-  it finishes what the cut-off call left.
+  back (`--chunk` as for `lay`). `--drop` only deletes. A session can
+  drop during a pair line's relay (`jitx-layout` then restarts it): run
+  the same `relay` again, and it finishes what the cut-off call left.
 - `session`, `exec`, `report`, `clearance` and `render` start and run the
   session, read the layout back and draw a region.
 
