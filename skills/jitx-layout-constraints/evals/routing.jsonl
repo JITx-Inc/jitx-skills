@@ -47,3 +47,5 @@
 {"intent": "Write the tag rule that applies the narrow pair structure to the escape routes at a higher priority than the net's structure.", "expected_skill": "jitx-layout-constraints", "ambiguous_with": ["jitx-code-layout"]}
 {"intent": "Push the LED signals against the curved board edge with a route keepout so ground can fill the rest of the layer.", "expected_skill": "jitx-code-layout", "ambiguous_with": ["jitx-interactive-layout", "jitx-layout-constraints"]}
 {"intent": "Define our own constraint effect that marks nets for test points, selected by tag, and read back which rule applies to each route.", "expected_skill": "jitx-layout-constraints", "ambiguous_with": ["jitx-interactive-layout"]}
+{"intent": "add teardrops", "expected_skill": "jitx-layout-constraints", "ambiguous_with": ["jitx-code-layout", "jitx-interactive-layout"]}
+{"intent": "Make the teardrops on the power vias longer and turn them off at the 0.4 mm pitch driver.", "expected_skill": "jitx-layout-constraints", "ambiguous_with": ["jitx-code-layout"]}

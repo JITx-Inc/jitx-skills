@@ -29,7 +29,7 @@ See [Interactive edits](#interactive-edits). Keep width, structure, net and laye
 - A circuit at `.at(floating=True)` with no stored placement sits off the board: its routes do not realize and its pours come back `Empty()`. A headless check gives every circuit a position.
 - Via classes come from the substrate (`jitx-substrate-modeler`); code places instances. Join a power or ground via with `net += via`; `PortAttachment` binds a signal port to a control point or signal via.
 - Store every via, copper, keepout, control point and route on `self`: geometry reachable only through a net drops out of exports.
-- Stitch and fence vias come from rules (`jitx-layout-constraints`), never a hand-placed grid.
+- Stitch and fence vias, and [teardrops](../jitx-layout-constraints/SKILL.md#teardrops), come from rules (`jitx-layout-constraints`), never hand-placed.
 
 ## Code routes
 

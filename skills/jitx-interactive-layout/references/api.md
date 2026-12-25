@@ -146,7 +146,9 @@ route_point(origin, (x, y), layer, *, radius=None, size=None, turns=None,
 A single-ended control point routed from `origin`. Routes continue from it.
 `radius` makes it circular, `size=(w, h)` rectangular; both must be
 positive. Use it to bend a route around something, to give a hull pour an
-extra anchor, or as the end of a pin escape.
+extra anchor, or as the end of a pin escape. On a pad's long axis, past its
+end, with `turns=[]` for a straight leg, it makes the trace and its
+[teardrop](../../jitx-layout-constraints/SKILL.md#teardrops) enter there.
 
 ### Differential pairs
 
