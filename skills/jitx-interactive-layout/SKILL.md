@@ -108,16 +108,19 @@ it does not install, make the requests yourself as this skill describes.
   both a `route` and a `section` and lays the section in its place, and
   gives every other line with a `route` the envelope `size` set. `relay`
   deletes each named line's routes and points and lays the line again.
-  Before `lay` on a board with routes you did not lay in this task, list
-  those lines from the sized plan and ask the user; take each line they
-  refuse out of the plan, which leaves its route as drawn, and report it
-  as not done. Before every `relay` that deletes (`--lines` or `--drop`),
-  run it with `--dry-run`, show the user its `would_delete` and ask: a key
-  does not say who made the object, and reads print the user's routes too
-  (Edit, below). `--forget-carried` cannot take `--dry-run`, so run it as
-  its own call first. `relay` cannot spare one object, so when the user
-  says no, leave that line and report it as not done, with anything you
-  laid on it.
+  Before `size`, list the plan lines whose `route` you did not lay in
+  this task and ask the user. Take each line they refuse out of the plan
+  before sizing it, and report it as not done. `lay` sends nothing for
+  that route, but the new copper can still block it: if `blocked_after`
+  names it, change the turns of the line in its way and relay that line.
+  Before every `relay` that deletes (`--lines` or `--drop`), run it with
+  `--dry-run`, show the user its `would_delete` and ask: a key does not
+  say who made the object, and reads print the user's routes too (Edit,
+  below). When the dry run reports `carried_missing` and `ends` shows
+  nothing at that key, run `--forget-carried` for the line as its own
+  call before the relay (it cannot take `--dry-run`). `relay` cannot
+  spare one object, so when the user says no, leave that line and report
+  it as not done, with anything you laid on it.
 - Read the exit code before the output, and the last line on stderr (a
   JSON status) for why. Exit 5 means the step ran and `ok` is false: read
   `reasons`. Exit 3 means the step ran past its time limit and 4 that the
