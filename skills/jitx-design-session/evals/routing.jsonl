@@ -1,0 +1,15 @@
+// Routing fixtures for jitx-design-session.
+// Positives: starting, waiting for, running scripts in, restarting and stopping a design session.
+// Negatives: near misses owned by the layout skills or jitx-bug-report.
+{"intent": "start a design session for my board and wait until scripts can run", "expected_skill": "jitx-design-session"}
+{"intent": "jitx design exec keeps failing with message could not be delivered", "expected_skill": "jitx-design-session", "ambiguous_with": ["jitx-bug-report"]}
+{"intent": "my exec never returned and now --stop does nothing; end the session without killing my other design's", "expected_skill": "jitx-design-session"}
+{"intent": "session --ready says ready: False after two minutes on the big BGA board", "expected_skill": "jitx-design-session"}
+{"intent": "my async main(rd) runs a long loop and the session stops answering", "expected_skill": "jitx-design-session"}
+// Near-miss negatives.
+{"intent": "write a script that places the decoupling caps around the FPGA in the live layout with jitx design exec", "expected_skill": "jitx-interactive-layout", "ambiguous_with": ["jitx-circuit-builder"]}
+{"intent": "how much skew margin is left on the DQS pairs in the current layout", "expected_skill": "jitx-layout-checks", "ambiguous_with": ["jitx-interactive-layout", "jitx-interconnect-constraints"]}
+{"intent": "file a ticket with JITX about the session hanging", "expected_skill": "jitx-bug-report"}
+{"intent": "jitx design session crashes with a traceback inside jitx every time I open this design, after a rebuild and a runtime restart", "expected_skill": "jitx-bug-report", "ambiguous_with": ["jitx-design-session"]}
+{"intent": "my jitx runtime version doesn't match the installed jitx package", "expected_skill": "jitx-install"}
+{"intent": "keep my Jupyter kernel alive between notebook cells", "expected_skill": null}

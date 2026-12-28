@@ -9,9 +9,9 @@ Model flexible pin mappings between circuit-level interfaces and component pins.
 
 ## Environment
 
-Environment setup is handled by the base `jitx` skill. Ensure it has been invoked first.
+Invoke the base `jitx` skill and, for setup, `jitx-install` first.
 
-The worked patterns this skill points at are modules in the `jitxexamples` package, which the base `jitx` skill's Step 1 installs. If `import jitxexamples` raises `ModuleNotFoundError`, it is not installed: run that step's `jitxexamples` and `eseries` lines. If `jitxexamples` imports but a pointed-at module does not, the installed `jitxexamples` predates these patterns: rerun that step's `jitxexamples` line, which upgrades it to the supported release, and if the module is still missing, say so and work from the rules here.
+The worked patterns this skill points at are modules in the `jitxexamples` package, which `jitx-install` Step 1 installs. If `import jitxexamples` raises `ModuleNotFoundError`, it is not installed: run that step's `jitxexamples` and `eseries` lines. If `jitxexamples` imports but a pointed-at module does not, the installed `jitxexamples` predates these patterns: rerun that step's `jitxexamples` line, which upgrades it to the supported release, and if the module is still missing, say so and work from the rules here.
 
 ## Package Architecture
 
@@ -33,7 +33,7 @@ from jitx.toleranced import Toleranced
 
 ## When to Use Pin Assignment
 
-Use it when a part's pins can serve more than one role and the choice should stay open until routing: MCU GPIO and peripheral muxing, DiffPair P/N polarity where protocol and controller allow it, PCIe lane order and width, DDR byte and bit swapping, channel choice on a pass-through part with identical channels. Use fixed wiring when the mapping is 1:1 (DDR address pins, CK polarity), or the datasheet gives one valid pin function. For a self-critique pass after writing, invoke `jitx-code-review` (optional for single-task use).
+Use it when a part's pins can serve more than one role and the choice should stay open until routing: MCU GPIO and peripheral muxing, DiffPair P/N polarity where protocol and controller allow it, PCIe lane order and width, DDR byte and bit swapping, channel choice on a pass-through part with identical channels. Use fixed wiring when the mapping is 1:1 (DDR address pins, CK polarity), or the datasheet gives one valid pin function. Self-review: [`jitx` rule](../jitx/SKILL.md#writing-good-code).
 
 ## Bundles
 

@@ -41,7 +41,7 @@ mkdir -p parts
 python -c "import importlib.resources as r, shutil; shutil.copy(r.files('jitxexamples') / 'parts' / 'example-passives.csv', 'parts/approved-parts.csv')"
 ```
 
-`ModuleNotFoundError`: install `jitxexamples` (base `jitx` skill, Step 1) and copy again. `FileNotFoundError`: the installed `jitxexamples` predates the CSV; ask the user for a list.
+`ModuleNotFoundError`: install `jitxexamples` (`jitx-install`, Step 1) and copy again. `FileNotFoundError`: the installed `jitxexamples` predates the CSV; ask the user for a list.
 
 To list the MPNs a build resolved, start a session for `<design>` and wait until it is ready (base `jitx` skill, CLI, Script the open layout), then:
 
@@ -109,7 +109,7 @@ A redirection (new ICs, a missing rail, an architecture change) updates ARCHITEC
 
 The orchestrator or one agent.
 
-1. Run the parts gate, `python scripts/check.py <ns>/ --build <module.path.DesignClass>` and `prune_lock.py --check` (base `jitx` skill, Step 2), listing MPNs as in Phase 0. An `IDEAL-` MPN or `no part found` goes to the user, not a fix task: ask for the approved part, and change a value or rating only with the user's sign-off and the affected circuit recomputed. Every later check runs on the approved parts.
+1. Run the parts gate, `python scripts/check.py <ns>/ --build <module.path.DesignClass>` and `prune_lock.py --check` (`jitx-install`, Step 2), listing MPNs as in Phase 0. An `IDEAL-` MPN or `no part found` goes to the user, not a fix task: ask for the approved part, and change a value or rating only with the user's sign-off and the affected circuit recomputed. Every later check runs on the approved parts.
 2. Run each `check_si_<iface>` and `check_si_main`.
 3. With pours, stitching or code-placed copper, run `python -m <ns>.designs.check_layout_main`; rerun it after any change to placement, routing, pours or layout rules.
 4. In the board view already open, and `jitx ui open --schematic --design <module.path.DesignClass>`, check connections, placement, the Issues List and DRC.
@@ -118,4 +118,4 @@ The orchestrator or one agent.
 
 ## Place and Route
 
-When the user asked for a laid-out board, or asks for one at the verdict, and the layout is not in code (Phase 3 step 5), the orchestrator runs place and route itself with `jitx-interactive-layout`, in the board view already open, with no sub-agent. The Phase 4 block's Deferred items and ARCHITECTURE.md `Board` (size, layer plan) are its requirements. Unless the user said to route without a review, stop at the placement review (`general-pnr.md` "Routing", item 3): show the user the placement and route between blocks only after their answer. A change it needs in `<ns>/` (a rule, a constraint, a placement fixed in code) is a fix task. After routing, rerun Phase 4 from step 1 and emit the block again: step 5 takes a failure whose cause is in `<ns>/`, and the orchestrator fixes any other in the layout.
+When the user asked for a laid-out board, or asks for one at the verdict, and the layout is not in code (Phase 3 step 5), the orchestrator runs place and route itself with `jitx-interactive-layout`, in the board view already open, with no sub-agent. The Phase 4 block's Deferred items and ARCHITECTURE.md `Board` (size, layer plan) are its requirements. Unless the user said to route without a review, stop at the placement review (`general-pnr.md` "Routing", item 3): show the user the placement and route between blocks only after their answer. A change it needs in `<ns>/` (a rule, a constraint, a placement fixed in code) is a fix task. Stop the session before dispatching a fix task and before rerunning Phase 4; start it again when the fix task's block is back or Phase 4 ends (`jitx-design-session`, Limitations). After routing, rerun Phase 4 from step 1 and emit the block again: step 5 takes a failure whose cause is in `<ns>/`, and the orchestrator fixes any other in the layout.

@@ -73,13 +73,23 @@ For local-path marketplaces, update the checkout instead of running `marketplace
 
 ### jitx
 
-Base workflow skill for JITX projects: install, the jitx CLI and runtime, building designs, the board and schematic viewers, code quality checks, design introspection, and navigation to specialized skills.
+Base workflow skill for JITX projects: the jitx CLI and runtime commands, building designs, the board and schematic viewers, code quality checks, design introspection, and navigation to specialized skills.
 
 Example triggers:
 
 - "Build my JITX design"
-- "Set up JITX environment"
+- "Open the board viewer for this design"
 - "List every port in my design from Python"
+
+### jitx-install
+
+Install and set up JITX: the supported versions, the packages, a new or existing project with its parts provider chain, auth, and installing and starting the runtime at the version that matches `jitx`.
+
+Example triggers:
+
+- "Set up JITX environment"
+- "Which JITX versions do these skills support?"
+- "My runtime version doesn't match the jitx package"
 
 ### jitx-project-builder
 
@@ -131,15 +141,35 @@ Example triggers:
 - "Create a net tie between AGND and DGND"
 - "Route the BGA escape lanes from code"
 
+### jitx-design-session
+
+Run Python against a live design with `jitx design session` and `jitx design exec`: start the session with its pid on file, wait for `--ready`, write scripts that keep the session answering, and restart or stop it without touching another design's session.
+
+Example triggers:
+
+- "Start a design session for my board"
+- "jitx design exec fails with message could not be delivered"
+- "Restart the stuck design session"
+
 ### jitx-interactive-layout
 
-Place and route in the open board layout from scripts run through `jitx design session` and `jitx design exec`. Placements, routes, vias, pair insertions and hull pours made this way stay editable in the board editor. Reads the result back through route status, design issues and skew margins.
+Place and route in the open board layout from scripts run through `jitx design session` and `jitx design exec`. Placements, routes, vias, pair insertions and hull pours made this way stay editable in the board editor. Each batch is checked with `jitx-layout-checks`.
 
 Example triggers:
 
 - "Place and route the buck converter in the open layout"
 - "Fan out the BGA and route the DDR byte lanes interactively"
+- "Fix the blocked routes on the open board"
+
+### jitx-layout-checks
+
+Read the open layout of a live design back and check it with the bundled scripts: route status, connectivity, vias, parts past the board edge or overlapping, the issues report with its skew, delay and loss margins, and a placement audit.
+
+Example triggers:
+
 - "How much skew margin is left on the DQS pairs?"
+- "Check the open board for parts past the edge or overlapping before I send it out"
+- "Which nets in the open layout are still unconnected?"
 
 ### jitx-layout-constraints
 
@@ -228,6 +258,7 @@ jitx-skills/
 │   │   ├── SKILL.md
 │   │   ├── references/
 │   │   └── scripts/                  # check.py, grep_gates.py, prune_lock.py
+│   ├── jitx-install/
 │   ├── jitx-project-builder/
 │   │   ├── SKILL.md
 │   │   ├── references/
@@ -237,7 +268,11 @@ jitx-skills/
 │   ├── jitx-circuit-builder/
 │   ├── jitx-substrate-modeler/
 │   ├── jitx-code-layout/
+│   ├── jitx-design-session/
 │   ├── jitx-interactive-layout/
+│   ├── jitx-layout-checks/
+│   │   ├── references/               # read-back.md
+│   │   └── scripts/                  # layout_report.py, layout_checks.py, layout_placement.py
 │   ├── jitx-layout-constraints/
 │   ├── jitx-interconnect-constraints/
 │   ├── jitx-pin-assignment/
@@ -253,7 +288,7 @@ jitx-skills/
 ## Requirements
 
 - A JITX Python project with `pyproject.toml` containing a JITX dependency
-- JITX 4.8 (`jitx>=4.8,<4.9`) and the JITX 4.8 runtime, with `jitxlib-standard` 4.8, `jitxlib-parts` 2.x, `jitxexamples` 2.3.x and, for JLCPCB boards, `jitxlib-jlcpcb` 4.x; for mechanical CAD, `jitxlib-mechanical` 0.3 and `jitxlib-step` 0.2, both from PyPI. This release targets JITX 4.8 only. Releases 2.0.0 and 1.8.1 target JITX 4.6, release 1.7.0 documents the JITX 4.2 API, and no release targets 4.4, so move an older project to 4.8 before using these skills. The released versions the skills were checked against are in the Supported versions table in `skills/jitx/SKILL.md`.
+- JITX 4.8 (`jitx>=4.8,<4.9`) and the JITX 4.8 runtime, with `jitxlib-standard` 4.8, `jitxlib-parts` 2.x, `jitxexamples` 2.3.x and, for JLCPCB boards, `jitxlib-jlcpcb` 4.x; for mechanical CAD, `jitxlib-mechanical` 0.3 and `jitxlib-step` 0.2, both from PyPI. This release targets JITX 4.8 only. Releases 2.0.0 and 1.8.1 target JITX 4.6, release 1.7.0 documents the JITX 4.2 API, and no release targets 4.4, so move an older project to 4.8 before using these skills. The released versions the skills were checked against are in the Supported versions table in `skills/jitx-install/SKILL.md`.
 - Python 3.12+
 - For datasheet processing: `pip install pymupdf`
 
@@ -312,7 +347,7 @@ Run the unit tests with a Python that has pytest, jitx 4.8 and jitxlib-parts 2, 
 `JITX_PYTHON` to that same Python. The project tests in
 `skills/jitx/scripts/test_prune_lock.py` build a scratch JITX project with it: without
 `JITX_PYTHON` they are skipped, and with one that cannot import jitx they fail. The layout
-tests in `skills/jitx-interactive-layout/scripts` import jitx and shapely in the Python that
+tests in `skills/jitx-layout-checks/scripts` import jitx and shapely in the Python that
 runs pytest and are skipped when it lacks them; `-rs` lists every skipped test:
 
 ```bash

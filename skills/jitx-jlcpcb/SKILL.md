@@ -11,7 +11,7 @@ The API is in the package docstrings, read with `help()`: `jitxlib.jlcpcb` (subs
 
 ## Route first
 
-- Environment, runtime, builds and the parts gates: the base `jitx` skill.
+- Environment, runtime and the parts gates: `jitx-install`. Builds: the base `jitx` skill.
 - A whole board from requirements: `jitx-project-builder`. Once the user picks JLCPCB, its substrate, parts and release work come here.
 - Component code, generators and KiCad footprint import: `jitx-component-modeler`. Wiring and placement: `jitx-circuit-builder`.
 
@@ -35,10 +35,10 @@ chain = ["csv:parts/approved-parts.csv", "jlcpcb"]
 The user's approved list comes first, the catalogue behind it, and no `ideal`, so a passive the catalogue cannot supply fails the build rather than becoming an unorderable `IDEAL-` stand-in. Take that passive to the user, change its value, case or tier only with their sign-off, and never put `ideal` back. In an existing chain, keep its entries in order and put `"jlcpcb"` where `"ideal"` was.
 
 - An approved-list part reaches the BOM with no C-number (the exporter reads only an `LCSCPart`) for the user to match by hand in JLCPCB's BOM step; name those parts to the user.
-- With no approved list of the user's own, cut `parts/approved-parts.csv` to the header row of the example CSV the `jitx` skill copies. The example parts carry no C-number, and first in the chain they would outrank the catalogue.
+- With no approved list of the user's own, cut `parts/approved-parts.csv` to the header row of the example CSV `jitx-install` copies. The example parts carry no C-number, and first in the chain they would outrank the catalogue.
 - Use `"lcsc"` in place of `"jlcpcb"` when the user asks for LCSC's source or a resistor query filters rated voltage, which `"jlcpcb"` cannot match. `"lcsc"` lacks assembly tiers.
 
-The `jitx` skill's parts gates still apply, and the user approves the final build's MPNs and C-numbers before anything is ordered.
+`jitx-install`'s parts gates still apply, and the user approves the final build's MPNs and C-numbers before anything is ordered.
 
 ## Substrate
 

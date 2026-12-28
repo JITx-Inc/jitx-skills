@@ -52,9 +52,14 @@ file under `.jitx/`.
 Every request exists on `rd.layout` (sent at once) and on a batch from
 `rd.layout.batch()` (sent together at the end of the `with` block), except
 `route_ends`, `tags` and `constraints`: reads on `rd.layout` only (a batch
-has `tag` and `untag`). Direct `rd.layout.route` and `rd.layout.via` take
-`wait=True` by default and return after the runtime has routed them. Points
-are `(x, y)` board-absolute millimetres. `layer` counts copper layers from
+has `tag` and `untag`). Direct `rd.layout` requests that change the
+layout, other than `place`, `delete`, `tag` and `untag`, take `wait=True`
+by default and return after the runtime has settled: the request with a
+`sync` that has no timeout of yours. Where routing can run long (length
+matching, a large board), pass `wait=False` and follow with
+`rd.layout.sync(timeout=...)`, whose False means still running: read the
+status back later rather than waiting longer in one `exec`. Points are
+`(x, y)` board-absolute millimetres. `layer` counts copper layers from
 the top; negative counts from the bottom.
 
 ### place
@@ -80,7 +85,11 @@ route(start, end, layer, *, turns=None, width=None, space=None,
   route past them, autorouting where it cannot follow; `[]` is a straight
   sketch. The list holds only the points between the endpoints. A turn picks
   which side of an obstacle the route passes; the router then pulls the
-  route tight, so do not expect it to pass exactly through the point. To
+  route tight, so do not expect it to pass exactly through the point. Draw
+  the turns as a legal route: the path through them, at the route's width
+  (for a pair, both traces and the gap between them), keeps the clearance
+  in force from all other copper; copper laid inside its clearance from an
+  illegal sketch is not a router fault. To
   hold a route to a path where no obstacle forces a side (around a part's
   body rather than under it), end the first leg at a `route_point` on the
   path and route on from it.
@@ -116,7 +125,7 @@ via(definition, origin_pad, (x, y), layer, *, turns=None, force=False,
 
 - `definition`: a `Via` subclass from the substrate, an instance, or its
   name. Find the definitions with `typeof(rd.root.substrate).__mro__` and the
-  nested `Via` subclasses in each class's `__dict__`; `layout_report.py`
+  nested `Via` subclasses in each class's `__dict__`; [`layout_report.py`](../../jitx-layout-checks/scripts/layout_report.py)
   lists them in `state.json`.
 - Joined to `origin_pad` by a route on `layer`; `width` and `space` apply
   to that route, as for `route`. Set `width` at a fine-pitch pad (see
@@ -169,7 +178,9 @@ pair_point(origin_control, (x, y), rotation, layer, *, turns=None,
   away from the component, at the nearest clear spot, with sides chosen so
   the traces do not cross. Refused if there is no room.
 - `pair_point` continues the coupled route from an insertion or another pair
-  point. End a pair route at a second insertion near the far pads.
+  point. Its `origin_control` is that control point itself, not one of its
+  ends: a `:front` origin is refused with `invalid-origin`. End a pair
+  route at a second insertion near the far pads.
 - To build a pair route from both ends, place an insertion and its pair
   points at each end, then join the last pair point of each chain with
   `route(a.front, b.front, layer)`, where `a` and `b` are the handles'
@@ -182,7 +193,7 @@ pair_point(origin_control, (x, y), rotation, layer, *, turns=None,
 - Invert is spatial: nothing stores it. Do not read `control_point.invert`
   to check polarity (after the session recaptures, a swapped insertion
   reads False), and route status does not show a swap: both legs stay
-  routed. Run `layout_checks.py -f pair_sides`. It decides only when both
+  routed. Run [`layout_checks.py`](../../jitx-layout-checks/scripts/layout_checks.py) `-f pair_sides`. It decides only when both
   legs' far ends lie behind the insertion and neither lies in the other
   leg's path; there `swapped` means the straight lines from each far end to
   its end at the insertion cross. Each row gives the insertion's key,
@@ -201,7 +212,7 @@ pair_point(origin_control, (x, y), rotation, layer, *, turns=None,
     `position`.
   - `swapped`, no second insertion, placed in code: `update_control` takes
     only control points the runtime made. Change `invert=` in the source
-    and rebuild.
+    and rebuild, with the session stopped.
   - `legs_missing`: read `reason`. `no route on the p end` (or `n`): route
     that leg. `the p leg is not routed` (or `n`): its route exists and is
     blocked, so clear what blocks it and add no second route. Then run the
@@ -394,78 +405,15 @@ def main(rd) -> dict:
   board with pair insertions, `rd.nets.find` returned None for each
   insertion and its copper; the copper can also carry a net when the
   runtime computes one, so handle both.
-  `scripts/layout_checks.py` measures lengths, widths, loops and estimates
+  [`layout_checks.py`](../../jitx-layout-checks/scripts/layout_checks.py) measures lengths, widths, loops and estimates
   of DC drop and inductance from these.
 - After a session restart, components inside a circuit with no placement of
   its own (`.at(floating=True)`) have `transform` None, and the vias
   captured in that circuit read in their owning component's frame. Place
-  the circuit in the source (SKILL.md, Session) so this does not happen.
+  the circuit in the source (SKILL.md, Build) so this does not happen.
 - `rd.nets.find(pad)`: the pad's `Net` or None.
 - `rd.root.board.shape`, `rd.root.substrate.stackup.conductors`.
 
-`scripts/layout_report.py` reads all of this into `state.json`: each route
-with `source_key` and `destination_key` (the key of the pad, via or control
-point each end attaches to), each pad, via and control point with `placed`,
-each pour with its `fill_pieces` (0 for no copper, null while the fill has
-not come back).
-
 The link containers and their names are jitx internals and can change
-between releases. Read them through `layout_report.py` or `rd.query` rather
+between releases. Read them through [`layout_report.py`](../../jitx-layout-checks/scripts/layout_report.py) or `rd.query` rather
 than by attribute in your own scripts.
-
-## Issues
-
-```python
-report = rd.issues(categories=None, satisfied=False, wait=5.0)
-report.complete                      # every category finished computing
-report.status(IssueCategory.ROUTING) # CategoryStatus.PENDING or COMPLETE
-report.errors                        # error-severity issues
-report.of(UnmetTimeDiff)             # by class, subclasses included
-report.referencing(obj)              # issues naming obj, by identity
-for issue in report: issue.text, issue.severity, issue.objects
-```
-
-- `satisfied=True` also returns signal-integrity measurements that pass,
-  which is how to read remaining margin.
-- `wait` is how long to wait for pending categories. A report with a pending
-  category is partial.
-- `issue.objects` is a list of `IssueObject(role, ref, instance)`. `ref` is
-  often empty; `instance` is the Python object, matched by identity against
-  `rd.query` results.
-- `DroppedRoute`, `UnrealizedRoute`, `UnsquiggledRoute` and
-  `MissingStructureModel` carry a `cause` string; `layout_report.py` copies
-  it, and the timing issues' path refs when the runtime names them, into
-  each issue entry.
-
-| Class | Family | Means |
-|---|---|---|
-| `MissingRoute` | connectivity | A topology segment has no route |
-| `UnroutedTopology` | topology | A signal path needs two points no route joins yet |
-| `DuplicateRoute` | connectivity | Two routes join the same points |
-| `UnconnectedTopology` | connectivity | A topology is not connected end to end |
-| `UnassignedPin` | connectivity | A pin on a constrained path has no assignment |
-| `BlockedPath` | connectivity | No path found for a requested route |
-| `DroppedRoute` | connectivity | A route in the design code was dropped; `cause` is `not-on-layer`, `not-in-topology`, `different-nets`, `never-connectable` or `conflicting` |
-| `UnmodelledVirtualConnection` | connectivity | A virtual connection on a topology segment has no pin model, so its step cannot be timed |
-| `UnmetTime` | timing | Delay along one path; ranges in seconds |
-| `UnmetTimeDiff` | timing | Skew between `longer_path` and `shorter_path`; seconds |
-| `UnmetLoss` | loss | Insertion loss; dB |
-| `UnrealizedRoute` | realization | A route could not be realized; geometry in `shapes` |
-| `UnsquiggledRoute` | realization | Length tuning could not fit a serpentine |
-| `GeometricOverlap` | geometry | Copper overlaps where it must not |
-| `OverlappingStructure`, `MissingStructureModel` | routing structure | Routing-structure problems |
-| `AmbiguousTouchingStructure` | routing structure | Several routing structures meet at a point |
-| `MissingRoutingStructure` | routing structure | A route segment on a constrained path has no routing structure |
-| `AmbiguousTopology`, `MissingPinModel`, `EquivalentPaths` | topology | Topology definition problems |
-
-The family is the issue's base class (`report.of(TimingIssue)` gets both
-timing types). The report's categories (`IssueCategory`) partition it for
-completion status and do not classify issues.
-
-Signal-integrity issues carry `measured_range`, `acceptable_range` (low,
-high) and `satisfied`. `layout_report.py` converts them to picoseconds or dB
-and adds `margin`: the distance from the measured range to the nearest
-acceptable bound, negative when outside.
-
-No issue type reports a plain net, outside any topology, that has no route.
-Check those yourself.

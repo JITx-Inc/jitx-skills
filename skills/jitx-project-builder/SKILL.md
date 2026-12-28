@@ -1,11 +1,11 @@
 ---
 name: jitx-project-builder
-description: "Complete-board workflow for JITX: turn board requirements into a buildable, verified design through phased sub-agent work. Use when the user asks to build or design a whole board or PCB from requirements, create a full JITX project, write or trim PLAN.md and ARCHITECTURE.md, classify a request as single-task or complete-board, check a phase exit gate, run the Phase 3b design audit, or resume a board project's task graph. Covers tier classification, Phase 0 to 4, context discipline, task acceptance and gate blocks, grep gates, parts data sourcing, and the shared state documents. Environment setup, the CLI and code conventions are the base jitx skill; one component, circuit, substrate or constraint set on its own goes straight to its sub-skill."
+description: "Complete-board workflow for JITX: turn board requirements into a buildable, verified design through phased sub-agent work. Use when the user asks to build or design a whole board or PCB from requirements, create a full JITX project, write or trim PLAN.md and ARCHITECTURE.md, classify a request as single-task or complete-board, check a phase exit gate, run the Phase 3b design audit, or resume a board project's task graph. Covers tier classification, Phase 0 to 4, context discipline, task acceptance and gate blocks, grep gates, parts data sourcing, and the shared state documents. Environment setup is jitx-install, the CLI and code conventions the base jitx skill; one component, circuit, substrate or constraint set on its own goes straight to its sub-skill."
 ---
 
 # JITX Project Builder
 
-Requirements in, a verified board out, built by sub-agents under phase gates. Run the base `jitx` skill's environment setup first.
+Requirements in, a verified board out, built by sub-agents under phase gates. Invoke the base `jitx` skill and, for setup, `jitx-install` first.
 
 ## First: Pick the Workflow Tier
 

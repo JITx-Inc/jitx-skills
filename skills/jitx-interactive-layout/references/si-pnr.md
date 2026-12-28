@@ -7,7 +7,7 @@ both from the source.
 
 Timing, skew, delay and loss bounds are constraints on the signals in the
 design's code, and their results come from `rd.issues()`
-(`layout_report.py -f issues_all`, every result with its `margin`). Your own
+([`layout_report.py`](../../jitx-layout-checks/scripts/layout_report.py) `-f issues_all`, every result with its `margin`). Your own
 delay estimates guide the routing; the issue margins decide pass or fail.
 A bound the design states nowhere in code is not checked: say so, hand it
 to `jitx-interconnect-constraints`, and route to it meanwhile. A group with
@@ -70,19 +70,30 @@ no measurement is unmeasured, not passing.
   pair: `pair_insertion` near the pads, `pair_point`s along the path, an
   insertion near the far pads, on the pair's structure. Two single routes
   that meet the skew bound are not a coupled pair: if coupling fails, say
-  so as a failure with what blocked it. Matching corrects P/N skew before
-  group skew, so keep the pad-to-insertion legs equal. An assignment
-  re-solve does not track insertion invert state, and `invert` cannot be
-  read back: run `layout_checks.py -f pair_sides` and act on each row as
+  so as a failure with what blocked it. Plan P/N skew apart from group
+  skew, and keep the pad-to-insertion legs equal: the router deskews the
+  short leg in an enveloped coupled section between pair points, with
+  clear room one bump high, so plan the group against the deskewed leg.
+  An assignment re-solve does not track insertion invert state, and
+  `invert` cannot be read back: run [`layout_checks.py`](../../jitx-layout-checks/scripts/layout_checks.py) `-f pair_sides` and act on each row as
   `api.md` (Differential pairs) says for its state.
 - Vias by the via plan (`general-pnr.md`): each signal's vias next to its
   end pads, the same transitions for every signal of a group.
-- Each group within about 5 ps of its bound from the route paths alone
-  (layer and `turns` from a path solver), then length matching only where
-  margins need it. `envelope_overhead` on `route` or `modify` sets the
-  serpentine width (`0` disables matching, None takes the constraints);
-  plan where each serpentine goes before routing neighbours into it.
-  `UnsquiggledRoute` means no room for it.
+- Length matching in sketches: JITX meanders within an envelope until the
+  bound holds, so plan room, not length. Estimate each route's delay from
+  its sketch (the path the router pulls tight, at each layer's structure
+  delay, plus via and pin models). Give a section (a straight route
+  between two control points, with room beside it no sketch crosses) to
+  every route that must gain delay for its group to sit inside the bound
+  by more than the estimate's error (half the bound's width at most),
+  never the longest member of a skew group, sized by `envelope_overhead`; others take
+  `0`. The error is the largest gap between estimate and `issues_all` on
+  routes already laid; on a first plan take 3 ps (48 of 53 sketch estimates on one
+  LPDDR4 byte-lane board were within it; the cap still applies)
+  and correct it after the first evaluation. Lay section ends, then
+  routes, in batches of tens (`jitx-design-session`, Limitations);
+  evaluate (`issues_all`), repair and re-evaluate. `UnsquiggledRoute`
+  means no room.
 
 Expect to write solvers as project scripts, each writing its decisions to
 a file: pin assignment, via breakout, route paths. `UnassignedPin` lists
@@ -94,4 +105,5 @@ solver checked.
 Its decoupling placed and fanned out before its signals; every path routed
 and measured; every skew, delay and loss check met with margins reported;
 each differential pair coupled on its structure; no `UnsquiggledRoute` or
-blocked route; length matching only where margins needed it.
+blocked route; sections only on routes the estimate said must gain
+delay, and every margin read from `issues_all` after laying.

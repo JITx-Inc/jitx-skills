@@ -10,7 +10,7 @@
 {"intent": "we're at the Phase 1 to Phase 2 gate, what has to be true to advance?", "expected_skill": "jitx-project-builder", "ambiguous_with": ["jitx"]}
 {"intent": "resume the board project, what's left in the task graph?", "expected_skill": "jitx-project-builder", "ambiguous_with": ["jitx"]}
 // Near-miss negatives.
-{"intent": "set up the jitx environment and get the runtime running", "expected_skill": "jitx"}
+{"intent": "set up the jitx environment and get the runtime running", "expected_skill": "jitx-install", "ambiguous_with": ["jitx"]}
 {"intent": "model the TPS54302 from this datasheet", "expected_skill": "jitx-component-modeler", "ambiguous_with": ["jitx"]}
 {"intent": "review the jitx code I just wrote for string-hacking and framework-boundary problems", "expected_skill": "jitx-code-review", "ambiguous_with": ["jitx"]}
 {"intent": "where does components/ go in a jitx project?", "expected_skill": "jitx-project-builder", "ambiguous_with": ["jitx"]}

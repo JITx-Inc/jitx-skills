@@ -39,7 +39,7 @@ The sub-agent fills it; the orchestrator, or the user in single-task work, appen
 
 | Field | Result |
 |-------|--------|
-| JITX code review (self) | <severity counts; each finding: file:line, rule, disposition / not run: <reason> / not applicable: single-task tier> |
+| JITX code review (self) | <severity counts; each finding: file:line, rule, disposition / not run: <reason> / Don'ts pass, where the `jitx` "Writing good code" rule allows it: each finding (file:line, rule, disposition) or none, after check.py passes> |
 | Outside-voice review | <reviewer; output file; each finding: file:line, page or `inference`, severity, disposition / skipped: <reason> / not applicable: <reason>> |
 
 **Open issues / deferred:** <list / none>

@@ -9,7 +9,7 @@ Write a short report, show it to the user, and file it only on their answer.
 
 ## First, rule out the known causes
 
-The skill that owns the failure may already explain it: the base `jitx` skill for builds, the runtime and version mismatches (Running designs, Supported versions); `jitx-interactive-layout` for sessions, blocked routes and lost connections (Session, Limitations); `jitx-code-layout` for copper that did not realize. If its fix works, there is nothing to report. With no project in reach to check, ask the user whether they already checked that the build is current, that the runtime is running at jitx's version, and that the session had finished starting.
+The skill that owns the failure may already explain it: the base `jitx` skill for builds (Running designs); `jitx-install` for the runtime and version mismatches (Runtime, Supported versions); `jitx-design-session` for sessions and lost connections (Session, Limitations); `jitx-interactive-layout` for blocked routes; `jitx-code-layout` for copper that did not realize, or that was laid inside its clearance from a sketch that was not a legal route (Route.Sketch). If its fix works, there is nothing to report. With no project in reach to check, ask the user whether they already checked that the build is current, that the runtime is running at jitx's version, and that the session had finished starting.
 
 ## The report
 
@@ -38,13 +38,13 @@ Versions: jitx <jitx --version>, runtime <"version" from jitx runtime introspect
 
 `jitx support bundle` zips the project folder, with the saved layout under `designs/` and `.jitx/` (it leaves out `.git`, virtual environments, caches, directories named `build` or `dist`, `.env` and key files, files over 50 MB, and names listed in `exclude` under `[tool.jitx]` in `pyproject.toml`); the runtime's state and config; environment variables including `HOME`, `USER`, `PATH` and `SHELL`, and OS details; and the user's JITX account name, email, team name and device id.
 
-Always offer a bundle. In one message, show the report, say in a sentence what a bundle holds, and ask the user to choose:
+Always offer a bundle. In one message, show the report, say in a sentence what a bundle holds, and ask the user to choose, with the first marked as the default:
 
 1. File it with the bundle uploaded to JITX (`--submit --project <project root>`).
 2. File it, and build the bundle on this machine for the user to send over their own secure channel (`--project <project root>`, no `--submit`). The ticket text then also gives the bundle's local path.
 3. File the report text only (neither flag).
 
-The message says that uploading a bundle is not an ITAR-compliant process, and that the report text is sent to JITX in every choice.
+The message says that uploading a bundle is not an ITAR-compliant process, and that the report text is sent to JITX in every choice. The default is a recommendation: a reply that names no choice ("yes, file it") gets the question again.
 
 Only the user's answer to this message counts, also when they agreed to a bundle or to filing earlier in the conversation. Until they answer, run no `jitx support` command except with `--help`. File only report text the user has seen: when their answer adds or changes a fact, put it in, show the finished report, and file on their yes to that text; the bundle choice they gave stands. File with the flags of their choice:
 

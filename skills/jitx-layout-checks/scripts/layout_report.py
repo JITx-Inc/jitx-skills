@@ -40,7 +40,8 @@ Its summary lists components whose part number starts with ``IDEAL-`` (a
 placeholder the parts chain synthesized because no real part matched; its
 footprint is a guess), unplaced components, overlapping courtyards on the same
 side, ``pad_overlaps``, courtyards not inside the board (a connector meant to
-overhang the edge appears here too), blocked routes, and pours whose fill is
+overhang the edge appears here too), blocked routes, routes that read
+routed with no copper (``routed_without_copper``), and pours whose fill is
 in more than one piece, has no copper, or has not come back yet.
 
 A part's keep-out is its courtyard and every one of its pads, since a land
@@ -104,8 +105,10 @@ issue text always names the path ends). Signal-integrity issues add the measured
 acceptable ranges and ``margin``, the distance from the measured range to
 the nearest acceptable bound, negative when out of bounds; timing in
 picoseconds, loss in dB. ``issues_all`` includes checks that pass, so a skew
-constraint that holds shows the room it has left. The summary groups the
-first few errors of each type, and says whether
+constraint that holds shows the room it has left. The summary counts the
+report's issue groups by category, the not met ones and, for
+``issues_all``, the met ones, groups the first few errors of each type,
+and says whether
 every category was complete when the report was taken; a pending category
 means background work was still running, so run it again.
 
@@ -852,6 +855,11 @@ def main(rd: Any) -> dict[str, Any]:
         "blocked_routes": [r for r in state["routes"] if r["status"] == "blocked"][
             :LIST_LIMIT
         ],
+        "routed_without_copper": [
+            r["key"]
+            for r in state["routes"]
+            if r["status"] == "routed" and r["traces"] == 0
+        ][:LIST_LIMIT],
         "split_pours": [p for p in state["pours"] if (p["fill_pieces"] or 0) > 1][
             :LIST_LIMIT
         ],
@@ -888,6 +896,25 @@ def _measurement(issue: SignalIntegrityIssue) -> dict[str, Any]:
 
 def _label(value: object) -> str:
     return value.name if isinstance(value, Severity | IssueCategory) else str(value)
+
+
+def _groups(report: Any, satisfied: bool) -> dict[str, Any] | None:
+    """Issue groups not met (and met, when the report holds them) by
+    category."""
+    if not hasattr(report, "groups"):
+        return None
+    met: Counter[str] = Counter()
+    not_met: Counter[str] = Counter()
+    for group in report.groups():
+        (met if group.satisfied else not_met)[_label(group.category)] += 1
+    out: dict[str, Any] = {
+        "not_met": sum(not_met.values()),
+        "not_met_by_category": dict(sorted(not_met.items())),
+    }
+    if satisfied:
+        out["met"] = sum(met.values())
+        out["met_by_category"] = dict(sorted(met.items()))
+    return out
 
 
 def _issues(rd: Any, satisfied: bool) -> dict[str, Any]:
@@ -939,6 +966,7 @@ def _issues(rd: Any, satisfied: bool) -> dict[str, Any]:
         "written": written,
         "complete": not pending,
         "pending": pending,
+        "groups": _groups(report, satisfied),
         "counts": dict(
             sorted(Counter(f"{i['type']}/{i['severity']}" for i in issues).items())
         ),
