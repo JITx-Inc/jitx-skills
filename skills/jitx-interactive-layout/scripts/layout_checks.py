@@ -197,6 +197,11 @@ removed as non-functional on inner layers (an inner layer reads the full
 pad), and copper outside the window (a plane spreading past it reads a
 little high).
 
+The window is a box around the path's ends and vias. A pour that curves out of
+it between two of them, as around a curved board, is cut there: the solve then
+reads high, or gives no value and a balance far from 1. Raise ``window_mm``
+until the box holds the whole pour.
+
 On a board with several stackups, a path is not solved when two of them have
 copper at the same depth: its ``ir`` holds the reason in ``error``. A plane
 layer is taken to be under the copper wherever the path runs, so list in
