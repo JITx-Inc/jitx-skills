@@ -197,6 +197,11 @@ removed as non-functional on inner layers (an inner layer reads the full
 pad), and copper outside the window (a plane spreading past it reads a
 little high).
 
+On a board with several stackups, a path is not solved when two of them have
+copper at the same depth: its ``ir`` holds the reason in ``error``. A plane
+layer is taken to be under the copper wherever the path runs, so list in
+``plane_layers`` only layers that the path's own stackup has.
+
 Accuracy, from closed-form checks (a straight trace, R = rho l / (w t);
 four thermal spokes across a gap, each rho g / (w t); a wide strip over a
 plane, L = mu0 h l / w). On the default 0.05 mm grid a trace or strip
@@ -452,10 +457,11 @@ from shapely.strtree import STRtree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from layout_report import (  # noqa: E402, RUF100
-    LIST_LIMIT,
     _CONTROL_ENDS,
+    LIST_LIMIT,
     OUT_DIR,
     _Keys,
+    _layer_index,
     _owner,
     _pieces,
     _write,
@@ -584,6 +590,18 @@ def _r(v: float) -> float:
     return round(v, 3)
 
 
+def _surface(rd: Any, at: ShapelyPoint, bottom: bool) -> int:
+    """The outermost conductor at a point. Each area of a board with several
+    stackups has its own."""
+    count = len(rd.root.substrate.stackup.conductors)
+    for zone in rd.layers.zones if hasattr(rd.layers, "zones") else ():
+        if zone.area.to_shapely().g.covers(at):
+            conductors = list(zone.stackup.conductors)
+            if len(conductors) < count:
+                return rd.layers.resolve(conductors[-1 if bottom else 0])
+    return count - 1 if bottom else 0
+
+
 class _Model:
     """Pads, vias and control points as nodes; route traces as edges; pour
     fills and polygon route copper as pieces."""
@@ -650,7 +668,9 @@ class _Model:
             layers = (
                 everything
                 if cuts
-                else frozenset({self.count - 1 if side == Side.Bottom else 0})
+                else frozenset(
+                    {_surface(rd, ShapelyPoint(xf.translation), side == Side.Bottom)}
+                )
             )
             hole = None
             per_layer: dict[int, BaseGeometry] = {}
@@ -661,7 +681,7 @@ class _Model:
                 for at, shp in (pad.shapes or {}).items():
                     geo = shp.shape if isinstance(shp, PadShape) else shp
                     for layer in at if isinstance(at, tuple) else (at,):
-                        lay = rd.layers.normalize(layer)
+                        lay = _layer_index(rd, layer)
                         per_layer[lay] = (xf * geo).to_shapely().g
             pos = xf.translation
             net = self.net(pad)
@@ -691,7 +711,7 @@ class _Model:
             diameter = via.diameter
             d = diameter if isinstance(diameter, float | int) else diameter.pad
             lo, hi = sorted(
-                rd.layers.normalize(n) for n in (via.start_layer, via.stop_layer)
+                _layer_index(rd, n) for n in (via.start_layer, via.stop_layer)
             )
             net = self.net(via)
             xy = (float(pos[0]), float(pos[1]))
@@ -726,7 +746,7 @@ class _Model:
                     "control",
                     xy,
                     {n for n in nets if n is not None},
-                    frozenset({rd.layers.normalize(cp.layer)}),
+                    frozenset({_layer_index(rd, cp.layer)}),
                     unary_union(shapes)
                     if shapes
                     else ShapelyPoint(xy).buffer(CONTROL_RADIUS),
@@ -761,7 +781,7 @@ class _Model:
             if not count:
                 continue
             fill = (trace.transform * shape).to_shapely().g
-            layer = self.rd.layers.normalize(pour.layer)
+            layer = _layer_index(self.rd, pour.layer)
             for poly in _polys(fill):
                 self.pieces.append(_Piece(net, layer, self.key(trace), poly))
         self._touch()
@@ -825,7 +845,7 @@ class _Model:
             if trace.transform is None:
                 continue
             rkey = self.key(trace)
-            layer = rd.layers.normalize(route.layer)
+            layer = _layer_index(rd, route.layer)
             for rt in route.traces or []:
                 net = (
                     self.net(rt)
@@ -1421,16 +1441,23 @@ def _stackup(rd: Any, config: dict[str, Any]) -> tuple[list[float], list[float]]
     """Each conductor's copper thickness and the depth of its middle, top
     first, in mm. ``copper_mm`` (one value, or per layer index) overrides
     the substrate."""
-    mats = list(decompose(rd.root.substrate.stackup, Material))
     thick: list[float] = []
     depth: list[float] = []
-    z = 0.0
-    for mat in mats:
-        t = float(mat.thickness or 0.0)
-        if isinstance(mat, Conductor):
-            thick.append(t)
-            depth.append(z + t / 2)
-        z += t
+    if hasattr(rd.layers, "board_layers"):
+        # Stackups side by side overlap in depth: take each layer's own.
+        for layer in rd.layers.board_layers:
+            if layer.index is not None:
+                t = float(layer.material.thickness or 0.0)
+                thick.append(t)
+                depth.append(layer.z + t / 2)
+    else:
+        z = 0.0
+        for mat in decompose(rd.root.substrate.stackup, Material):
+            t = float(mat.thickness or 0.0)
+            if isinstance(mat, Conductor):
+                thick.append(t)
+                depth.append(z + t / 2)
+            z += t
     over = config.get("copper_mm")
     if isinstance(over, int | float):
         thick = [float(over)] * len(thick)
@@ -1519,6 +1546,11 @@ def _ir(
     margin = float(spec.get("window_mm", config["window_mm"]))
     plating = float(config["via_plating_mm"])
     thick, depth = _stackup(m.rd, config)
+    if any(b <= a for a, b in itertools.pairwise(depth)):
+        raise ValueError(
+            "not solved: this board's stackups have copper layers side by side at "
+            "the same depth"
+        )
     pts = [p for hop in hops for p in m.hop_points(hop)]
     shapes = [m.nodes[i].shape for i in src + dst]
     bx0, by0, bx1, by1 = unary_union([*shapes, *(ShapelyPoint(p) for p in pts)]).bounds

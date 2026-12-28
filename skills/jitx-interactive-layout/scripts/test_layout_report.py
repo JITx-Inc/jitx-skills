@@ -259,6 +259,7 @@ SUMMARY_DRIVER = textwrap.dedent(
     from jitx.layerindex import Side
     from jitx.net import Port
     from jitx.query import query
+    from jitx.run.runtime import RuntimeDesign
     from jitx.sample import SampleBoard, SampleDesign, SampleSubstrate
     from jitx.shapes.composites import rectangle
     from jitx.shapes.primitive import Circle
@@ -369,6 +370,7 @@ SUMMARY_DRIVER = textwrap.dedent(
         def __init__(self, design: D) -> None:
             self.root = design
             self.design = design
+            self.layers = RuntimeDesign.Layers(design.substrate.stackup)
 
         def query(self, kind: type[Any]) -> Any:
             return query(self.design, kind, transform=IDENTITY)
@@ -376,7 +378,8 @@ SUMMARY_DRIVER = textwrap.dedent(
 
     with instantiation.activate():
         design = D()
-    json.dump(layout_report.main(Offline(design)), sys.stdout)
+        summary = layout_report.main(Offline(design))
+    json.dump(summary, sys.stdout)
     """
 )
 
