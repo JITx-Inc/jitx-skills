@@ -170,8 +170,10 @@ Board-absolute mm and degrees CCW; layer 0 is top, `-1` is bottom.
   edge: [`jitx-code-layout`](../jitx-code-layout/SKILL.md#routes-along-an-edge).
   When the outline changes, rebuild, restart the session, delete the
   bundle's routes and the vias and route points placed for them, `sync`
-  and route it again. To route a whole board again from a script, start
-  from an empty layout: move the design's folder out of `designs/`.
+  and route it again. Only when code or a script you will rerun makes
+  every placement, pour and via, and the user has edited nothing, a whole
+  board can start from an empty layout instead: stop the session, move the
+  design's folder out of `designs/` and keep it, build, start a session.
 - A refused request raises `RequestRejected`; read its `message`.
 
 Signatures, handles, rejection kinds, read-back paths: `references/api.md`.
@@ -207,11 +209,14 @@ python <skill>/scripts/layout_placement.py audit   # no session: placement from 
 where a rule matters. Write a scorer for anything else you are optimizing
 and run it every batch.
 
-No check above reports copper of two nets touching, such as a pour or a
-teardrop on a neighbour's trace. The Gerber export does: it logs an error
-with the nets of each contact. With `jitxlib-gerber` in the project, run
+No script above checks a pour or a teardrop against another net's trace.
+The Gerber export does: it logs an error that names up to eight pairs of
+nets in contact on each layer. After the last change to the layout, stop
+the session, run
 `jitx design export --wait 60 gerber <design> --output <folder> --overwrite`
-after the last build and read its log: contacts do not make it fail.
+and read its log: contacts do not make it fail. Export again after each
+fix, until it logs none. It needs `jitxlib-gerber` in the project (version
+in the `jitx` skill); without it, report contact between nets as unchecked.
 
 ## Build
 
@@ -276,7 +281,7 @@ Python, and `jitx-code-layout` covers reading it. Answer each:
 - `connectivity`, `vias`, `sanity` and `pad_exits` met; `pin_selection`
   met for each routed pool, unmeasurable only without `route_ends`;
   `stale_labels` empty; no blocked route.
-- The Gerber export of the last build logs no contact between nets.
+- A Gerber export made after the last change logs no contact between nets.
 - `issues_all`: no error-severity issue and every category complete; for
   SI designs every skew, delay and loss check met with margins, and every
   differential pair coupled on its structure.

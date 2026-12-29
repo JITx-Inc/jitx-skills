@@ -279,8 +279,9 @@ shapes and still decides overlaps.
   `ir.reasons` is present, that budget has no verdict. The solve sees a
   box `window_mm` around the path's ends and vias: where a pour curves out
   of it, raise `window_mm` until the value stops falling, before widening
-  the pour. A path through two stackups with copper at one depth is not
-  solved, and `ir.error` says so.
+  the pour. On a board whose stackups have copper side by side at the same
+  depth no path is solved, and `ir.error` says so: report the budget as
+  unmeasured.
 
 ## Routing
 
