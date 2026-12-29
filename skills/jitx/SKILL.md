@@ -13,9 +13,9 @@ Bundle 2.1.0 targets JITX 4.8. This table is the only place the skills name supp
 
 | Package | Release | Install with |
 |---|---|---|
-| `jitx` (framework and CLI) | 4.8.0 | `"jitx>=4.8,<4.9"` (Step 1) |
+| `jitx` (framework and CLI) | 4.8.1 | `"jitx>=4.8.1,<4.9"` (Step 1) |
 | JITX runtime | 4.8.0 | `jitx runtime install` (Step 4); its major.minor must match `jitx` |
-| `jitxlib-standard` | 4.8.0 | `jitxlib-standard` (Step 1); it requires `jitx>=4.8,<4.9` |
+| `jitxlib-standard` | 4.8.1 | `jitxlib-standard` (Step 1); it requires `jitx>=4.8,<4.9` |
 | `jitxlib-parts` | 2.1.0 | `"jitxlib-parts>=2,<3"` (Step 1) |
 | `jitxlib-jlcpcb`, JLCPCB boards only | 4.1.0 | `"jitxlib-jlcpcb>=4,<5"` (`jitx-jlcpcb`, once the user chooses JLCPCB) |
 | `jitxexamples` | 2.3.0 | `--no-deps "jitxexamples>=2.3,<2.4"` (Step 1) |
@@ -34,13 +34,13 @@ Commands are bash. In Windows PowerShell: use `python` for `python3`, activate w
 
 ### Step 1: CLI and packages
 
-In an existing project, activate its venv, read `jitx --version` (with no venv, the `jitx` bound in its `pyproject.toml`), and ask before moving it to another line. On a yes, first change the bounds an earlier bundle wrote there to the table's (`jitx>=4.6,<4.7` to `jitx>=4.8,<4.9`, and the `jitxexamples` bound where its `dependencies` list one): Step 2's install fails with `ResolutionImpossible` while either stands, and until it runs pip may report that the project requires the old `jitx`.
+In an existing project, activate its venv, read `jitx --version` (with no venv, the `jitx` bound in its `pyproject.toml`), and ask before moving it to another line. On a yes, first change the bounds an earlier bundle wrote there to the table's (`jitx>=4.6,<4.7` to `jitx>=4.8.1,<4.9`, and the `jitxexamples` bound where its `dependencies` list one): Step 2's install fails with `ResolutionImpossible` while either stands, and until it runs pip may report that the project requires the old `jitx`.
 
 ```bash
 [ -d .venv ] || python3 -m venv .venv
 source .venv/bin/activate          # Git Bash on Windows: .venv/Scripts/activate
 python -c 'import sys; assert sys.version_info >= (3, 12), sys.version'
-pip install "jitx>=4.8,<4.9" jitxlib-standard "jitxlib-parts>=2,<3" ruff pyright
+pip install "jitx>=4.8.1,<4.9" jitxlib-standard "jitxlib-parts>=2,<3" ruff pyright
 pip install --no-deps --upgrade "jitxexamples>=2.3,<2.4"
 pip install "eseries>=1.2.1,<2"   # jitxexamples imports it; the lines above don't bring it
 jitx --version
@@ -54,11 +54,11 @@ If the assertion fails, recreate `.venv` with Python 3.12 or newer.
 
 ```bash
 [ -f pyproject.toml ] && grep -q jitx pyproject.toml || jitx project layout init   # ask first if files other than .venv exist
-pip install -e . "jitx>=4.8,<4.9" jitxlib-standard "jitxlib-parts>=2,<3"
+pip install -e . "jitx>=4.8.1,<4.9" jitxlib-standard "jitxlib-parts>=2,<3"
 python -c "import jitxlib.landpatterns, jitxlib.parts"
 ```
 
-`jitx project layout init` writes a flat `<ns>/` package (not `src/<ns>/`) and `pyproject.toml`. Change its `jitx>=4.4.0,<5` to `jitx>=4.8,<4.9`; add `jitxlib-parts>=2,<3` to `dependencies`. Without `pip install -e .`, `jitx find` exits 0 listing no designs (`import failed: ModuleNotFoundError`).
+`jitx project layout init` writes a flat `<ns>/` package (not `src/<ns>/`) and `pyproject.toml`. Change its `jitx>=4.4.0,<5` to `jitx>=4.8.1,<4.9`; add `jitxlib-parts>=2,<3` to `dependencies`. Without `pip install -e .`, `jitx find` exits 0 listing no designs (`import failed: ModuleNotFoundError`).
 
 Name a provider chain in `pyproject.toml`: without one, queries raise `NoChainConfigured`, unless an installed package publishes one (as `jitxlib-jlcpcb` does). Commit `parts/approved-parts.csv` (user-approved parts only) and the build-written `parts.lock.json` (never hand-made). If the user has none, copy in the example CSV from `jitxexamples` (`jitx-project-builder` Phase 0), telling them it is not an approval:
 
