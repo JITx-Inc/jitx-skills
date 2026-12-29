@@ -133,7 +133,7 @@ self.no_drops = design_constraint(IsTrace, FinePitchTag(), priority=5).effect(Te
 - Length is `length_pad_ratio` (0.75) times the pad's width across the trace, or one trace width if larger, capped at `max_length`. To lengthen, raise the ratio, and the cap with it; `max_length` alone only shortens.
 - A trace wider than 0.9 of that pad width gets none (`filter_ratio`).
 - A teardrop follows the trace's entry: to enter a pad at its end, route through a point on the pad's axis past that end, [`route_point(pad, (x, y), layer, turns=[])`](../jitx-interactive-layout/references/api.md#route_point) or a `RoutePoint` in code.
-- Route in batches with a `sync` after each, then count the pours at the effect's `rank` (100), which no other pour may use, against the landings the rules cover.
+- Route in batches with a `sync` after each, then count the pours at the effect's `rank` (100), which no other pour may use, against the landings the rules cover. The count does not show a teardrop that touches another net: read the Gerber export's log for that ([`jitx-interactive-layout`](../jitx-interactive-layout/SKILL.md#read-back-and-check-after-every-batch)).
 
 ## Routing structures by tag
 

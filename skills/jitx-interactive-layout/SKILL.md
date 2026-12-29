@@ -169,7 +169,9 @@ Board-absolute mm and degrees CCW; layer 0 is top, `-1` is bottom.
 - Route a bundle that shares a lane in one batch. To hold it to a board
   edge: [`jitx-code-layout`](../jitx-code-layout/SKILL.md#routes-along-an-edge).
   When the outline changes, rebuild, restart the session, delete the
-  bundle's routes, `sync` and route it again.
+  bundle's routes and the vias and route points placed for them, `sync`
+  and route it again. To route a whole board again from a script, start
+  from an empty layout: move the design's folder out of `designs/`.
 - A refused request raises `RequestRejected`; read its `message`.
 
 Signatures, handles, rejection kinds, read-back paths: `references/api.md`.
@@ -204,6 +206,12 @@ python <skill>/scripts/layout_placement.py audit   # no session: placement from 
 `rd.issues()` does not check trace clearance; measure it from the copper
 where a rule matters. Write a scorer for anything else you are optimizing
 and run it every batch.
+
+No check above reports copper of two nets touching, such as a pour or a
+teardrop on a neighbour's trace. The Gerber export does: it logs an error
+with the nets of each contact. With `jitxlib-gerber` in the project, run
+`jitx design export --wait 60 gerber <design> --output <folder> --overwrite`
+after the last build and read its log: contacts do not make it fail.
 
 ## Build
 
@@ -268,6 +276,7 @@ Python, and `jitx-code-layout` covers reading it. Answer each:
 - `connectivity`, `vias`, `sanity` and `pad_exits` met; `pin_selection`
   met for each routed pool, unmeasurable only without `route_ends`;
   `stale_labels` empty; no blocked route.
+- The Gerber export of the last build logs no contact between nets.
 - `issues_all`: no error-severity issue and every category complete; for
   SI designs every skew, delay and loss check met with margins, and every
   differential pair coupled on its structure.
