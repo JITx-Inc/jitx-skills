@@ -19,7 +19,7 @@ Bundle 2.1.0 targets JITX 4.8. This table is the only place the skills name supp
 | `jitxlib-parts` | 2.1.0 | `"jitxlib-parts>=2,<3"` (Step 1) |
 | `jitxlib-jlcpcb`, JLCPCB boards only | 4.1.0 | `"jitxlib-jlcpcb>=4,<5"` (`jitx-jlcpcb`, once the user chooses JLCPCB) |
 | `jitxexamples` | 2.3.0 | `--no-deps "jitxexamples>=2.3,<2.4"` (Step 1) |
-| `jitxlib-teardrops`, teardrops only | latest | `jitxlib-teardrops` (`jitx-layout-constraints`); it requires `jitx>=4.8.1,<5` |
+| `jitxlib-teardrops`, teardrops only | latest | `jitxlib-teardrops` (`jitx-layout-constraints`); it requires `jitx>=4.8.1`, which the Step 1 bound admits |
 | `jitxlib-gerber`, Gerber export only | 1.1.0 | `"jitxlib-gerber>=1.1,<2"` (`jitx-interactive-layout`) |
 | `jitxlib-mechanical`, mechanical CAD only | 0.3.0 | `pip install "jitxlib-mechanical==0.3.0"` (`jitx-mechanical`) |
 | `jitxlib-step`, board STEP export only | 0.2.0 | `pip install "jitxlib-step==0.2.0"` (`jitx-mechanical`) |
