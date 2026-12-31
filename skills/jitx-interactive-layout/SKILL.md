@@ -209,14 +209,13 @@ python <skill>/scripts/layout_placement.py audit   # no session: placement from 
 where a rule matters. Write a scorer for anything else you are optimizing
 and run it every batch.
 
-No script above checks a pour or a teardrop against another net's trace.
-The Gerber export does: it logs an error that names up to eight pairs of
-nets in contact on each layer. After the last change to the layout, stop
-the session, run
-`jitx design export --wait 60 gerber <design> --output <folder> --overwrite`
-and read its log: contacts do not make it fail. Export again after each
-fix, until it logs none. It needs `jitxlib-gerber` in the project (version
-in the `jitx` skill); without it, report contact between nets as unchecked.
+No script above checks a pour or a teardrop against another net's copper.
+`contacts(rd, pours)` from `jitxexamples.layout.contacts` does, for the
+pours you pass and every teardrop, and returns each contact's nets, layer
+and place. Teardrops and pours are made again by a build, so call it from
+an `exec` script on the last build. It finds contact, not a gap under the
+clearance. It needs `jitxlib-teardrops` installed; without it, report
+contact between nets as unchecked.
 
 ## Build
 
@@ -281,7 +280,8 @@ Python, and `jitx-code-layout` covers reading it. Answer each:
 - `connectivity`, `vias`, `sanity` and `pad_exits` met; `pin_selection`
   met for each routed pool, unmeasurable only without `route_ends`;
   `stale_labels` empty; no blocked route.
-- A Gerber export made after the last change logs no contact between nets.
+- `contacts` returns nothing on the last build, for every pour that is not
+  ground and every teardrop.
 - `issues_all`: no error-severity issue and every category complete; for
   SI designs every skew, delay and loss check met with margins, and every
   differential pair coupled on its structure.
