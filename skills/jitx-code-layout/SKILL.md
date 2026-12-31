@@ -91,16 +91,20 @@ Matched length is a timing constraint (`jitx-interconnect-constraints`), never a
 To give ground, or ground and a supply side by side, the area a bundle crosses, hold the bundle to the board edge: a route keepout over the stretch it passes, less a lane along the edge, with the pours over it.
 
 ```python
-bundle = edge_margin + sum(widths) + clearance * (len(widths) - 1)
-lane = bundle + 0.01  # 0.01 mm slack
-rest = stretch - edge_run.buffer(lane, quad_segs=64)  # shapely, both cut from the board outline
-rest = rest.buffer(-1.0).buffer(1.0)  # round the corners; use a smaller radius if rest is under 2 mm wide
-self.hold = KeepOut(ShapelyGeometry(orient(rest, 1.0)), LayerSet(layer), route=True)
+from jitxexamples.layout.edge import BoardEdge, Lane, edge_keepout
+from jitxexamples.layout.shapes import hole_free_pieces
+
+lane = Lane(edge_margin, widths, clearance)  # widths: a tuple, from the edge in
+edge_run = BoardEdge(outline).between(start, end)  # shapely Points on the outline
+rest = edge_keepout(outline, edge_run, lane.width() + 0.01, stretch, corner=1.0)  # a smaller radius if rest is under 2 mm wide
+self.hold = [
+    KeepOut(ShapelyGeometry(piece), LayerSet(layer), route=True) for piece in hole_free_pieces(rest)
+]
 ```
 
 - The router packs the bundle against the keepout, not the edge: more lane becomes a gap at the edge. `edge_margin` is `min_copper_edge_space`, plus the inset of a `signal_area`, whose boundary routes keep that space from too.
-- Compute the stretch, edge run and pours from the outline, never typed coordinates. `edge_run` extends at least one lane past `stretch` at each end, or the lane narrows there; measure `rest`'s distance to the board outline beside the lane, past both ends of the stretch, against `lane`. End the stretch short of the pads and vias where signals leave the lane. If a route of the bundle does not complete, end it further from them. If that is not enough, or the edge is hollow along the stretch (a trace on its own cuts straight across a hollow and takes its neighbour's place), give each signal a route point at both ends of the stretch, in its own slot: the k-th from the edge, from 0, is centred `edge_margin + sum(widths[:k]) + clearance * k + widths[k] / 2` from it.
-- One `KeepOut` per polygon, clipped to the board, counter-clockwise (`shapely.geometry.polygon.orient`), split until the mean of its vertices lies on the board, with the parts overlapping by twice the corner radius.
+- Compute the stretch, edge run and pours from the outline, never typed coordinates. `edge_run` extends at least one lane past `stretch` at each end; `edge_keepout` raises where the lane would narrow. End the stretch short of the pads and vias where signals leave the lane. If a route of the bundle does not complete, end it further from them. If that is not enough, or the edge is hollow along the stretch (a trace on its own cuts straight across a hollow and takes its neighbour's place), give each signal a route point at both ends of the stretch, in its own slot: `lane.slot(edge_run, along, k)` is the place of the k-th from the edge, from 0, `along` mm down the run.
+- One `KeepOut` per polygon, clipped to the board, counter-clockwise (`shapely.geometry.polygon.orient`), without holes, and split until the mean of its vertices lies on it: `edge_keepout` and `hole_free_pieces` do this.
 - On a board with several stackups, name a feature's layer by its stackup object, not an integer: `MySubstrate.stackup.<shared layer>`, or `MySubstrate.stackup.<stackup>.<conductor>` for one in a single stackup.
 - Route the bundle in one batch (`jitx-interactive-layout`), then check the capture: no route copper more than 0.005 mm inside the keepout, the outermost trace at the edge margin plus at most the lane's spare, each pour one piece.
 

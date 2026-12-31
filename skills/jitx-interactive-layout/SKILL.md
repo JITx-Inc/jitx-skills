@@ -210,12 +210,13 @@ where a rule matters. Write a scorer for anything else you are optimizing
 and run it every batch.
 
 No script above checks a pour or a teardrop against another net's copper.
-`contacts(rd, pours)` from `jitxexamples.layout.contacts` does, for the
-pours you pass and every teardrop, and returns each contact's nets, layer
-and place. Teardrops and pours are made again by a build, so call it from
-an `exec` script on the last build. It finds contact, not a gap under the
-clearance. It needs `jitxlib-teardrops` installed; without it, report
-contact between nets as unchecked.
+`contacts(rd)` from `jitxexamples.layout.contacts` does: it returns the
+nets, layer and place of each contact in the open layout. A build makes
+pours, teardrops and stitching vias again, so call it from an `exec`
+script on the last build. Clear a contact by changing what is there; for a
+teardrop, shorten it or turn it off at that landing with a rule on a tag
+(`jitx-layout-constraints`). It finds contact, not a gap under the
+clearance.
 
 ## Build
 
@@ -280,8 +281,7 @@ Python, and `jitx-code-layout` covers reading it. Answer each:
 - `connectivity`, `vias`, `sanity` and `pad_exits` met; `pin_selection`
   met for each routed pool, unmeasurable only without `route_ends`;
   `stale_labels` empty; no blocked route.
-- `contacts` returns nothing on the last build, for every pour that is not
-  ground and every teardrop.
+- `contacts` returns nothing on the last build.
 - `issues_all`: no error-severity issue and every category complete; for
   SI designs every skew, delay and loss check met with margins, and every
   differential pair coupled on its structure.
