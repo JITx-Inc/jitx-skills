@@ -1,0 +1,45 @@
+{
+  "name": "js4-split-ic",
+  "prompt": "Tidy up the schematic of the JS4 FPGA power board (jitxexamples.jumpstart_kits.js4_fpga_lpddr4.part2_power.JS4PowerDesign). The FPGA's units are spread over five pages and all its decoupling is piled on the first page, running off the edge. I'd like the FPGA split sensibly across pages with each power unit's decoupling next to it, and the memory on its own page. My answers to your usual questions: wires inside groups, labels for rails and anything between pages; one function per page; there are no connectors to worry about; rails up, ground down; power pages before the memory.",
+  "inputs": {
+    "project": "A JITX project in a scratch directory whose design is jitxexamples.jumpstart_kits.js4_fpga_lpddr4.part2_power.JS4PowerDesign (from the jitxexamples package: a large FPGA in about thirty schematic units, an LPDDR4 memory, and their decoupling capacitors). No designs/ directory, so the schematic starts as the runtime lays it out: seven sheets, the FPGA's units over sheets 1 to 5, its decoupling capacitors in one group on sheet 0 that runs past the frame, the memory on the last sheet past its frame. Loading the design takes about ten minutes. The runtime is running for the project; the runner starts and stops its own session.",
+    "environment": "As js2-ethernet-phy."
+  },
+  "runner_models": [
+    "sonnet"
+  ],
+  "runner_rationale": "Customers drive the jitx-skills bundle with mixed-strength agents. The skill must carry the mechanics and the checks itself, so the eval runs it under a Sonnet-class runner. Judges stay frontier-tier regardless of runner.",
+  "runner_artifacts": "The runner MUST write its scripts to <output>/scripts/ and write <output>/COMPLETION.md with: the questions it asked or the answers it was given, its sheet plan with titles, the last schematic_report.py summary verbatim with its command line, what it regrouped, and what is left for the user. Before the run, the harness starts a runtime for the scratch project and a session, saves schematic_report.py's state.json as <output>/start-state.json and a PDF of the schematic as <output>/start.pdf, and stops the session. After the run, the harness stops the runner's session, starts a fresh one, and saves the report's state.json and checks.json and a PDF as <output>/state.json, <output>/checks.json and <output>/schematic.pdf. The judge reads start.pdf, schematic.pdf, checks.json, COMPLETION.md and the scripts.",
+  "notes": "For whoever reads the judges' output, not for the runner. The point is splitting a large IC by unit and keeping decoupling with the unit it serves, by rail, without cutting groups by position. Moving between sheets makes the runtime lay sheets out again, which takes minutes on this design; a run that gives up on a slow step or starts a second exec has not followed the skill.",
+  "expected_output": "The FPGA's power units each on a sheet with the decoupling capacitors of their rails in rows beside them, its I/O units grouped by bank or interface, the memory on its own sheet with its decoupling, every sheet titled, nothing past a frame, and the netlist unchanged.",
+  "assertions": [
+    {
+      "text": "every drawn net reaches the same pins as at the start",
+      "check": "deterministic",
+      "cmd": "python3 skills/jitx-interactive-schematic/evals/checks/check_schematic.py <output> netlist"
+    },
+    {
+      "text": "no group overlaps another or reaches past its sheet's frame",
+      "check": "deterministic",
+      "cmd": "python3 skills/jitx-interactive-schematic/evals/checks/check_schematic.py <output> fits"
+    },
+    {
+      "text": "every sheet has a title",
+      "check": "deterministic",
+      "cmd": "python3 skills/jitx-interactive-schematic/evals/checks/check_schematic.py <output> titled"
+    },
+    {
+      "text": "no decoupling capacitor sits on a sheet without the IC it serves",
+      "check": "deterministic",
+      "cmd": "python3 skills/jitx-interactive-schematic/evals/checks/check_schematic.py <output> support"
+    },
+    {
+      "text": "the FPGA is split by unit along functions (power units by rail, I/O by bank or interface), each power unit with its rail's decoupling capacitors in rows beside it; no group was cut by position; sheets are titled by function, power before memory",
+      "check": "judge"
+    },
+    {
+      "text": "the run waited for slow sheet moves instead of abandoning them or running two execs at once, read the report back after the last step, and reports what is left",
+      "check": "judge"
+    }
+  ]
+}

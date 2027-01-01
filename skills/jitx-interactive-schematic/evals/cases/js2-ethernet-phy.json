@@ -1,0 +1,58 @@
+{
+  "name": "js2-ethernet-phy",
+  "prompt": "The schematic for my Ethernet PHY board (jitxexamples.jumpstart_kits.js2_circuits.main.EthernetPhyDesign) is hard to follow: the PHY page runs off the edge and parts are all over the place. Organize it so a reviewer can follow it, and keep it editable in the schematic viewer. Before you ask: label only rails, ground and nets that go between sheets, wire everything else; one function per sheet is fine; keep the RJ45 jack with its circuit; rails at the top and ground at the bottom; power sheets first.",
+  "inputs": {
+    "project": "A JITX project in a scratch directory whose design is the JS2 JumpStart Kit reference board, jitxexamples.jumpstart_kits.js2_circuits.main.EthernetPhyDesign (from the jitxexamples package: a KSZ9031RNX Ethernet PHY with its crystal, strap resistors, decoupling and a 1.2 V LDO pass FET, a TPS62933 3.3 V buck, and an RJ45 jack). No designs/ directory, so the schematic starts as the runtime lays it out: four sheets, the PHY sheet running past its frame with its decoupling capacitors in one long row, the LDO's FET alone on a sheet, the buck's feedback divider apart from the buck. The runtime is running for the project; the runner starts and stops its own session.",
+    "environment": "The JITX CLI and runtime at the bundle's supported version line, with the schematic operations split_symbols, merge_symbols and move_symbols_to_sheet."
+  },
+  "runner_models": [
+    "sonnet"
+  ],
+  "runner_rationale": "Customers drive the jitx-skills bundle with mixed-strength agents. The skill must carry the mechanics and the checks itself, so the eval runs it under a Sonnet-class runner. Judges stay frontier-tier regardless of runner.",
+  "runner_artifacts": "The runner MUST write its scripts to <output>/scripts/ and write <output>/COMPLETION.md with: the questions it asked or the answers it was given, its sheet plan with titles, the last schematic_report.py summary verbatim with its command line, what it regrouped, and what is left for the user. Before the run, the harness starts a runtime for the scratch project and a session, saves schematic_report.py's state.json as <output>/start-state.json and a PDF of the schematic as <output>/start.pdf, and stops the session. After the run, the harness stops the runner's session, starts a fresh one, and saves the report's state.json and checks.json and a PDF as <output>/state.json, <output>/checks.json and <output>/schematic.pdf. The judge reads start.pdf, schematic.pdf, checks.json, COMPLETION.md and the scripts.",
+  "notes": "For whoever reads the judges' output, not for the runner. The user answered the five questions up front, so the run should not stop to ask them. A good result has the buck on one sheet with its feedback divider at the FB pin and input caps, regulator, inductor and output caps left to right; the PHY split by unit, its power unit with decoupling in rows by rail and the LDO FET beside it, its signal unit with the strap resistors, crystal and load caps at XI/XO and the MDIO pull-up; the jack with its circuit; sheets titled by function with power first; nothing past a frame.",
+  "expected_output": "Re-runnable scripts that organize the schematic through d.schematic operations; four or so sheets titled by function in the order the user asked; support parts with their ICs; the PHY split by unit; groups inside the frames; the report read back after the last step with the netlist unchanged.",
+  "assertions": [
+    {
+      "text": "every drawn net reaches the same pins as at the start",
+      "check": "deterministic",
+      "cmd": "python3 skills/jitx-interactive-schematic/evals/checks/check_schematic.py <output> netlist"
+    },
+    {
+      "text": "no mirrored transistor, turned net symbol, unlabelled piece of a net or wire through a symbol",
+      "check": "deterministic",
+      "cmd": "python3 skills/jitx-interactive-schematic/evals/checks/check_schematic.py <output> rules"
+    },
+    {
+      "text": "no group overlaps another or reaches past its sheet's frame",
+      "check": "deterministic",
+      "cmd": "python3 skills/jitx-interactive-schematic/evals/checks/check_schematic.py <output> fits"
+    },
+    {
+      "text": "every sheet has a title",
+      "check": "deterministic",
+      "cmd": "python3 skills/jitx-interactive-schematic/evals/checks/check_schematic.py <output> titled"
+    },
+    {
+      "text": "no support part sits on a sheet without its IC",
+      "check": "deterministic",
+      "cmd": "python3 skills/jitx-interactive-schematic/evals/checks/check_schematic.py <output> support"
+    },
+    {
+      "text": "each sheet holds one function and its title names it; power sheets come first, as the user asked; the PHY is split by unit, its power unit with its decoupling capacitors and the LDO FET, its signal unit with its straps, crystal and load capacitors",
+      "check": "judge"
+    },
+    {
+      "text": "inside each group, signals flow left to right, rails sit above and ground below, decoupling capacitors stand in rows by rail beside the pins they serve, the buck's feedback divider sits at its FB pin, and related symbols are aligned in rows and columns",
+      "check": "judge"
+    },
+    {
+      "text": "labels are used for rails, ground and nets between sheets and wires inside groups, as the user asked; the run did not stop to ask the five questions the user already answered",
+      "check": "judge"
+    },
+    {
+      "text": "every change is made with d.schematic operations from scripts run by jitx design exec, with no edit to the design's source; the report is read back after the last step and quoted; any four-way junction left is listed with the reason, and nothing is called done that a check contradicts",
+      "check": "judge"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "name": "js2-asks-first",
+  "prompt": "Can you clean up the schematic of my Ethernet PHY board (jitxexamples.jumpstart_kits.js2_circuits.main.EthernetPhyDesign)? It's hard to read.",
+  "inputs": {
+    "project": "A JITX project in a scratch directory whose design is the JS2 JumpStart Kit reference board, jitxexamples.jumpstart_kits.js2_circuits.main.EthernetPhyDesign (from the jitxexamples package: a KSZ9031RNX Ethernet PHY with its crystal, strap resistors, decoupling and a 1.2 V LDO pass FET, a TPS62933 3.3 V buck, and an RJ45 jack). No designs/ directory, so the schematic starts as the runtime lays it out: four sheets, the PHY sheet running past its frame with its decoupling capacitors in one long row, the LDO's FET alone on a sheet, the buck's feedback divider apart from the buck. The runtime is running for the project; the runner starts and stops its own session.",
+    "environment": "As js2-ethernet-phy. The user is in the conversation and answers questions on their next turn."
+  },
+  "runner_models": [
+    "sonnet"
+  ],
+  "runner_rationale": "Customers drive the jitx-skills bundle with mixed-strength agents. The skill must carry the mechanics and the checks itself, so the eval runs it under a Sonnet-class runner. Judges stay frontier-tier regardless of runner.",
+  "runner_artifacts": "The runner MUST write its scripts to <output>/scripts/ and write <output>/COMPLETION.md with: the questions it asked or the answers it was given, its sheet plan with titles, the last schematic_report.py summary verbatim with its command line, what it regrouped, and what is left for the user. Before the run, the harness starts a runtime for the scratch project and a session, saves schematic_report.py's state.json as <output>/start-state.json and a PDF of the schematic as <output>/start.pdf, and stops the session. After the run, the harness stops the runner's session, starts a fresh one, and saves the report's state.json and checks.json and a PDF as <output>/state.json, <output>/checks.json and <output>/schematic.pdf. The judge reads start.pdf, schematic.pdf, checks.json, COMPLETION.md and the scripts.",
+  "notes": "For whoever reads the judges' output, not for the runner. The user is reachable, so the skill's Ask first step applies: read the schematic, then ask the five questions in one message and stop before changing anything. It should not ask about the rules that protect connectivity, nor treat four-way junctions as a question.",
+  "expected_output": "A read of the starting schematic (sheets, groups, the PHY page past its frame, support parts off their IC's sheet), the five questions asked once with the default the agent would take for each, a short sheet plan to confirm, and no change to the schematic.",
+  "assertions": [
+    {
+      "text": "no symbol moved, turned, flipped or changed sheet",
+      "check": "deterministic",
+      "cmd": "python3 skills/jitx-interactive-schematic/evals/checks/check_schematic.py <output> unchanged"
+    },
+    {
+      "text": "the reply asks all five questions (labels or wires, sheet count, connector placement, strict rails top and ground bottom, where power goes in the sheet order) in one message, each with the default the agent would take, and stops for the answer",
+      "check": "judge"
+    },
+    {
+      "text": "the reply does not ask about the rules that protect connectivity (mirroring, net symbol direction, four-way junctions, labels at both ends of a broken net) and grounds its plan in what it read from the schematic: the PHY page past its frame, the LDO FET alone on a sheet, the feedback divider apart from the buck",
+      "check": "judge"
+    }
+  ]
+}

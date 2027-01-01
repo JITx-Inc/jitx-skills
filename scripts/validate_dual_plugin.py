@@ -17,6 +17,7 @@ SKILLS = [
     "jitx-substrate-modeler",
     "jitx-code-layout",
     "jitx-interactive-layout",
+    "jitx-interactive-schematic",
     "jitx-layout-constraints",
     "jitx-interconnect-constraints",
     "jitx-pin-assignment",

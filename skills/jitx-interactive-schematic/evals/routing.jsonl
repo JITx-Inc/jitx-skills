@@ -1,0 +1,15 @@
+// Positives: organizing the schematic of a live design through session and exec.
+{"intent": "my schematic is a mess, can you organize it so the decoupling caps sit with their ICs", "expected_skill": "jitx-interactive-schematic"}
+{"intent": "split the MCU's units across sheets and give each sheet a proper title", "expected_skill": "jitx-interactive-schematic"}
+{"intent": "the PHY page runs off the edge of the schematic, fix the page layout", "expected_skill": "jitx-interactive-schematic"}
+{"intent": "line up the pull-up resistors in a column on the schematic and turn the ground symbols the right way", "expected_skill": "jitx-interactive-schematic"}
+{"intent": "tidy the schematic: fewer net labels in the power section, draw those as wires", "expected_skill": "jitx-interactive-schematic"}
+{"intent": "write a jitx design exec script that moves the regulator group to its own schematic sheet", "expected_skill": "jitx-interactive-schematic"}
+{"intent": "are there any four-way junctions or mirrored transistors left in my schematic?", "expected_skill": "jitx-interactive-schematic"}
+// Negatives: near misses that belong to siblings.
+{"intent": "rename the net between the PHY and the jack to MDI_P0", "expected_skill": "jitx-circuit-builder"}
+{"intent": "give the GND net a ground symbol in the schematic", "expected_skill": "jitx-circuit-builder"}
+{"intent": "split the FPGA symbol into more units by bank", "expected_skill": "jitx-component-modeler"}
+{"intent": "place the decoupling caps next to the FPGA on the board in the open layout", "expected_skill": "jitx-interactive-layout"}
+{"intent": "export the schematic as a PDF", "expected_skill": "jitx"}
+{"intent": "open the schematic viewer for my design", "expected_skill": "jitx"}

@@ -141,6 +141,16 @@ Example triggers:
 - "Fan out the BGA and route the DDR byte lanes interactively"
 - "How much skew margin is left on the DQS pairs?"
 
+### jitx-interactive-schematic
+
+Organize the schematic from scripts run through `jitx design session` and `jitx design exec`: sheets by function, decoupling and support parts with their ICs, a large IC split across sheets by unit, symbols aligned, and nets drawn as wires or labels. The result stays editable in the schematic viewer, and a bundled report checks it after every step.
+
+Example triggers:
+
+- "Organize my schematic so a reviewer can follow it"
+- "Split the FPGA's units across sheets with their decoupling"
+- "Are there any four-way junctions or mirrored transistors left?"
+
 ### jitx-layout-constraints
 
 Design rules for the layout: board defaults, classes of nets by tag with their own width and clearance, pour rules (relief, sliver removal, heavy copper), via stitching and fencing, routing structures applied by tag, fanout step-down into package pads, and after-build checks that each rule applied.
@@ -238,6 +248,7 @@ jitx-skills/
 │   ├── jitx-substrate-modeler/
 │   ├── jitx-code-layout/
 │   ├── jitx-interactive-layout/
+│   ├── jitx-interactive-schematic/
 │   ├── jitx-layout-constraints/
 │   ├── jitx-interconnect-constraints/
 │   ├── jitx-pin-assignment/

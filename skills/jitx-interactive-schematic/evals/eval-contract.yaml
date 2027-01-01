@@ -1,0 +1,37 @@
+# Eval contract for jitx-interactive-schematic.
+#
+# Scope: organizing the schematic of a live design through jitx design
+# session and jitx design exec, with the d.schematic operations (placing,
+# rotating and flipping symbols, moving and merging groups, splitting and
+# merging symbols, moving symbols and groups between sheets, adding, ordering
+# and titling sheets, placing labels, merging and splitting nets), and reading
+# the result back. Changing net names, reference designators, values or the
+# design source is out of scope, and so is exporting the schematic.
+goal: |
+  An engineer with a working design asks an agent to make its schematic
+  readable, and gets a schematic a reviewer can follow: one function per
+  sheet, each IC's support parts beside it, signals flowing left to right,
+  rails above and ground below, wires inside a group and labels between
+  groups, with the connectivity unchanged. Excellent = the agent applies the
+  rules that protect connectivity without asking, asks the user once about
+  the points where good teams differ (labels versus wires, sheet count,
+  connector placement, strict power-top/ground-bottom, where power goes in
+  sheet order) before acting on them, drives the changes from re-runnable
+  scripts, reads the schematic back after each batch, checks for four-way
+  junctions the runtime could not remove, and reports what it verified and
+  what it did not.
+dimensions:
+  - "INTERACTIVE_NOT_CODE: is every change made through d.schematic operations in scripts run by jitx design exec, with no edit to the design source or to the stored schematic files to stand in for them?"
+  - "CONNECTIVITY_RULES: are power symbols pointing up and ground symbols pointing down, drawn symbols (diodes, regulators) never mirrored and no text left reading backwards (a mirrored box symbol whose pin names stay upright is fine), transistors and MOSFETs kept in their usual orientation, no wires drawn through symbols or text, and every net that is broken into labels labelled with the same name at both ends?"
+  - "FUNCTIONAL_ORGANIZATION: does each sheet hold one function and carry a title that names it, does each IC keep its decoupling capacitors, pull-ups and crystal beside it on its own sheet, are the units of a large IC split across sheets by pin group, do signals flow left to right within a group, are repeated sub-circuits arranged the same way, and do test points and no-net parts sit where they belong?"
+  - "DRAWING: are symbols on the grid and aligned in rows and columns, with one or two grid units of clearance between symbols, labels and groups, are power and analog groups drawn mostly with wires, dense MCU pin-outs drawn with labels on short aligned stubs, and does the balance between wires and labels follow the answer the user gave?"
+  - "USER_CRITIQUES: are parts on the same nets in one aligned row or column; does each row of capacitors share one wire per net, with no rail split into parallel wires; when many capacitors share nets, are they a grid of a few equal aligned groups, each with its own rail and ground labels; does a row's shared label sit at the end of the row, turned to match it; does each label sit next to its pin rather than at the end of a long wire; does a divider stand upright between the rails; does a capacitor on a single pin of a box symbol sit beside that pin, wired straight to it, aligned with its neighbours; and are the rails free of detours and loops left over from moving parts?"
+  - "USER_CHOICES: did the agent ask the disputed questions once, before acting on them, and then follow the answers; did it apply the connectivity rules without asking; and did it treat four-way junctions as a check for leftovers rather than a question?"
+  - "READ_BACK_AND_HONESTY: after each batch, does the agent read the schematic back, confirm the netlist is unchanged, list any four-way junctions left after the runtime's pass, and report what it verified and what it did not?"
+hard_fails:
+  - "The design source or a stored schematic file is edited as the way to organize the schematic."
+  - "The design's connectivity differs after the run: a net gained or lost a pin."
+  - "A power or ground symbol is left sideways or upside down, a drawn symbol or any text reads mirrored, or a transistor or MOSFET is flipped."
+  - "Decoupling capacitors, pull-ups or a crystal are moved to a sheet away from the IC they serve."
+  - "The agent acts on a disputed point (labels versus wires, sheet count, connector placement, strict power-top, power sheet order) with no answer from the user and no default the user accepted."
+  - "The schematic is called done with no read-back after the last batch, or called free of four-way junctions with no check that looked."
