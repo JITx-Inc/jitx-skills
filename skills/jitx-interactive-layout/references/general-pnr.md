@@ -276,7 +276,12 @@ shapes and still decides overlaps.
   board, two solves per path: run them at milestones, and between them use
   `"grid_mm": 0.1` (about nine times faster, within 4%, but diagonal traces
   up to 13% high and spokes or gaps under 0.2 mm up to a third low). When
-  `ir.reasons` is present, that budget has no verdict.
+  `ir.reasons` is present, that budget has no verdict. The solve sees a
+  box `window_mm` around the path's ends and vias: where a pour curves out
+  of it, raise `window_mm` until the value stops falling, before widening
+  the pour. On a board whose stackups have copper side by side at the same
+  depth no path is solved, and `ir.error` says so: report the budget as
+  unmeasured.
 
 ## Routing
 

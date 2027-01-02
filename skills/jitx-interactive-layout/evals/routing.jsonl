@@ -21,3 +21,6 @@
 {"intent": "route this board in KiCad's interactive router", "expected_skill": null}
 {"intent": "escape route the BGA and place the fanout vias", "expected_skill": "jitx-code-layout", "ambiguous_with": ["jitx", "jitx-interactive-layout"]}
 {"intent": "set up decoupling placement and short routes for the MCU", "expected_skill": "jitx-circuit-builder", "ambiguous_with": ["jitx"]}
+{"intent": "Push the LED signals against the curved board edge with a route keepout so ground can fill the rest of the layer.", "expected_skill": "jitx-code-layout", "ambiguous_with": ["jitx-interactive-layout", "jitx-layout-constraints"]}
+{"intent": "Define our own constraint effect that marks nets for test points, selected by tag, and read back which rule applies to each route.", "expected_skill": "jitx-layout-constraints", "ambiguous_with": ["jitx-interactive-layout"]}
+{"intent": "add teardrops", "expected_skill": "jitx-layout-constraints", "ambiguous_with": ["jitx-code-layout", "jitx-interactive-layout"]}

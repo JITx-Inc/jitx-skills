@@ -14,7 +14,8 @@ the session was started in, and returns a short summary that ``exec`` prints.
 * ``board``: outline points; ``board_holes``: a ring of points for each
   board cutout inside the outline, from ``board_geometry``;
   ``conductors``: copper layer count.
-* ``via_definitions``: name, layers, diameter, hole, via-in-pad.
+* ``via_definitions``: name, layers (null when they can't be read without
+  the via's constructor arguments), diameter, hole, via-in-pad.
 * ``components``: key, part number, placement ``[x, y, rotation, side]`` or
   null, courtyard bounds on the board (null when unplaced), and
   ``courtyard_size`` and ``courtyard_local`` (width and height, and the
@@ -127,6 +128,7 @@ from collections.abc import Callable, Hashable
 from pathlib import Path
 from typing import Any
 
+from jitx.error import InstantiationException
 from jitx.circuit import Route
 from jitx.component import Component
 from jitx.controlpoint import ControlPoint
@@ -290,6 +292,13 @@ def _write(name: str, payload: dict[str, Any]) -> str:
     path = out / name
     path.write_text(json.dumps(payload, indent=1))
     return str(path)
+
+
+def _layer_index(rd: Any, layer: Any) -> int:
+    """The board conductor index, from the top, of an index or a layer object."""
+    if isinstance(layer, int):
+        return rd.layers.normalize(layer)
+    return rd.layers.resolve(layer)
 
 
 def _placement(trace: Trace, comp: Any) -> list[Any] | None:
@@ -734,11 +743,24 @@ def main(rd: Any) -> dict[str, Any]:
             if name in seen:
                 continue
             seen.add(name)
+            # A layer named through the substrate resolves on an instance only;
+            # a class that takes arguments is read as it stands.
+            try:
+                made: Any = value()
+            except Exception:
+                made = value
+            try:
+                layers = [
+                    _layer_index(rd, made.start_layer),
+                    _layer_index(rd, made.stop_layer),
+                ]
+            except (AttributeError, InstantiationException, ValueError):
+                layers = None
             diameter = getattr(value, "diameter", None)
             state["via_definitions"].append(
                 {
                     "name": name,
-                    "layers": [value.start_layer, value.stop_layer],
+                    "layers": layers,
                     "diameter": diameter if isinstance(diameter, float | int) else None,
                     "hole": getattr(value, "hole_diameter", None),
                     "via_in_pad": bool(getattr(value, "via_in_pad", False)),
@@ -757,7 +779,7 @@ def main(rd: Any) -> dict[str, Any]:
             {
                 "key": k,
                 "interactive": _interactive(k),
-                "layer": route.layer,
+                "layer": _layer_index(rd, route.layer),
                 "net": net_name(route.source) or net_name(route.destination),
                 "status": None
                 if status is None
@@ -800,7 +822,7 @@ def main(rd: Any) -> dict[str, Any]:
                 "interactive": _interactive(k),
                 "placed": not owner or not any(c.startswith(owner) for c in unplaced),
                 "type": typeof(cp).__name__,
-                "layer": cp.layer,
+                "layer": _layer_index(rd, cp.layer),
                 "pos": _xy(xf.translation),
                 "rotation": round(xf.rotation % 360, 3),
             }
@@ -813,7 +835,7 @@ def main(rd: Any) -> dict[str, Any]:
             {
                 "key": k,
                 "interactive": _interactive(k),
-                "layer": pour.layer,
+                "layer": _layer_index(rd, pour.layer),
                 "rank": pour.rank,
                 "net": net_name(pour),
                 "fill_pieces": _pieces(shape),

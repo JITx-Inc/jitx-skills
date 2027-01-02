@@ -156,7 +156,7 @@ Board-absolute mm and degrees CCW; layer 0 is top, `-1` is bottom.
 | `via(defn, pad, (x, y), layer, force=False)` | Via routed from `pad`, nudged to a free spot unless `force` |
 | `route_point(origin, (x, y), layer)` | Control point routed from `origin` |
 | `pair_insertion((p, n), (x, y), rot, layer)`, `drop_pair_insertion`, `pair_point` | Diff-pair merge point and coupled continuation |
-| `region(Pour(ConvexHull([...], expand=), layer, rank=), net=)` | Pour, keepout, cutout |
+| `region(Pour(ConvexHull([...], expand=), layer, rank=), net=)` | Pour, keepout; a cutout goes in the design's code |
 | `modify`, `update_via`, `update_control`, `update_region`, `delete` | Change or remove |
 | `route_ends(start)` | Pads `start` can route to; `[]` once routed |
 | `tag(objs, MyTag())`, `untag`, `tags(obj, layer)`; `constraints(ConstraintQuery(obj, layer, other=))` | Tags; rules; width, clearance in force |
@@ -166,6 +166,14 @@ Board-absolute mm and degrees CCW; layer 0 is top, `-1` is bottom.
 - `place` and `delete` do not wait; `sync` after them.
 - `with rd.layout.batch() as b:` applies in order, all or nothing. A via or
   control point made in a batch can be used from the next batch.
+- Route a bundle that shares a lane in one batch. To hold it to a board
+  edge: [`jitx-code-layout`](../jitx-code-layout/SKILL.md#routes-along-an-edge).
+  When the outline changes, rebuild, restart the session, delete the
+  bundle's routes and the vias and route points placed for them, `sync`
+  and route it again. Only when code or a script you will rerun makes
+  every placement, pour and via, and the user has edited nothing, a whole
+  board can start from an empty layout instead: stop the session, move the
+  design's folder out of `designs/` and keep it, build, start a session.
 - A refused request raises `RequestRejected`; read its `message`.
 
 Signatures, handles, rejection kinds, read-back paths: `references/api.md`.
@@ -200,6 +208,15 @@ python <skill>/scripts/layout_placement.py audit   # no session: placement from 
 `rd.issues()` does not check trace clearance; measure it from the copper
 where a rule matters. Write a scorer for anything else you are optimizing
 and run it every batch.
+
+No script above checks a pour or a teardrop against another net's copper.
+`contacts(rd)` from `jitxexamples.layout.contacts` does: it returns the
+nets, layer and place of each contact in the open layout. A build makes
+pours, teardrops and stitching vias again, so call it from an `exec`
+script on the last build. Clear a contact by changing what is there; for a
+teardrop, shorten it or turn it off at that landing with a rule on a tag
+(`jitx-layout-constraints`). It finds contact, not a gap under the
+clearance.
 
 ## Build
 
@@ -264,6 +281,7 @@ Python, and `jitx-code-layout` covers reading it. Answer each:
 - `connectivity`, `vias`, `sanity` and `pad_exits` met; `pin_selection`
   met for each routed pool, unmeasurable only without `route_ends`;
   `stale_labels` empty; no blocked route.
+- `contacts` returns nothing on the last build.
 - `issues_all`: no error-severity issue and every category complete; for
   SI designs every skew, delay and loss check met with margins, and every
   differential pair coupled on its structure.

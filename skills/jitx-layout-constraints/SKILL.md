@@ -1,6 +1,6 @@
 ---
 name: jitx-layout-constraints
-description: "Use when the user asks for design rules, or for the layout to meet an electrical requirement: isolation between domains, voltage clearance, current capacity, noise coupling, return paths. Covers default width, clearance and relief; net classes by tag (power, RF, sense, high voltage); net-to-net, trace-to-pour, hole, board-edge, per-layer and heavy-copper clearance; pour rules (relief, direct connect, sliver removal); via stitching as a rule; via fencing of a pour outline, an antipad or a coplanar line; applying routing structures by tag; escape width to fit a QFN, BGA or fine-pitch pad; verifying a rule applied, or why it did not. Fab minimums, stackups, vias and routing-structure definitions belong to jitx-substrate-modeler ('set fabrication rules' means the fab floor); drawing copper and pours, slots, code-placed vias and realized-pour diagnosis to jitx-code-layout; decoupling and net wiring to jitx-circuit-builder; topology and timing to jitx-interconnect-constraints."
+description: "Use when the user asks for design rules, or for the layout to meet an electrical requirement: isolation between domains, voltage clearance, current capacity, noise coupling, return paths. Covers default width, clearance and relief; net classes by tag (power, RF, sense, high voltage); net-to-net, trace-to-pour, hole, board-edge, per-layer and heavy-copper clearance; pour rules (relief, direct connect, sliver removal); via stitching as a rule; via fencing of a pour outline, an antipad or a coplanar line; applying routing structures by tag; escape width to fit a QFN, BGA or fine-pitch pad; teardrops; user-defined effects; verifying a rule applied, or why it did not. Fab minimums, stackups, vias and routing-structure definitions belong to jitx-substrate-modeler ('set fabrication rules' means the fab floor); drawing copper and pours, slots, code-placed vias and realized-pour diagnosis to jitx-code-layout; decoupling and net wiring to jitx-circuit-builder; topology and timing to jitx-interconnect-constraints."
 ---
 
 # JITX Layout Constraints
@@ -32,11 +32,11 @@ In the completion, give each rule one line on what fails on this board without i
 
 ## The rule system
 
-`design_constraint(c)` is a one-condition rule; `design_constraint(c1, c2)` a two-condition rule, matched in either order ([Design Constraints](https://docs.jitx.com/en/latest/essentials/physical_design/design-constraints.html)).
+`design_constraint(c)` is a one-condition rule; `design_constraint(c1, c2)` a two-condition rule ([Design Constraints](https://docs.jitx.com/en/latest/essentials/physical_design/design-constraints.html)). A clearance matches in either order; a user-defined effect is read with the first condition's object as `obj`.
 
 A condition is a `Tag` subclass declared at module scope (matching its subclasses too), a builtin (`IsTrace`, `IsPour`, `IsVia`, `IsPad`, `IsCopper`; conditions only, `Tags(IsTrace)` raises `TypeError`), `IsHole` (outline holes, cutouts and every via drill), `IsBoardEdge`, `OnLayer(i)` (0 top, -1 bottom), `AnyObject`, or a combination with `&`, `|` and `~`.
 
-A two-condition rule takes only `.clearance(mm)`; the rest (`.trace_width`, `.thermal_relief(gap_distance, spoke_width, num_spokes)`, stitching, fencing, routing structures) take one condition.
+A two-condition rule takes `.clearance(mm)`; the rest (`.trace_width`, `.thermal_relief(gap_distance, spoke_width, num_spokes)`, stitching, fencing, routing structures) take one condition; `.effect(...)` takes either.
 
 ### Priority
 
@@ -60,6 +60,10 @@ Rules are found by walking the design tree: one at module scope, or built and dr
 
 A tag on a `Net` reaches its traces, pours, pads, code-placed vias and `Copper`; on a `Pad`, `Landpattern` or `Component`, those pads; on a `Route`, its segments; on a `Pour` or `Via`, that object. `TopologyNet`, `Copper`, `Circuit` and `ControlPoint` also take tags; anything else, or a tag assigned outside a design context, warns and does nothing.
 
+### User-defined effects
+
+Where no builtin effect fits the need, define one: a `@dataclass(frozen=True)` subclass of `UserConstraintEffect` (`jitx.constraints`) holding its parameters, attached with `.effect(MyEffect(...))`, one per class in a rule. JITX only reports which one applies: deliver the script that [reads it](../jitx-interactive-layout/references/api.md#reading-tags-and-constraints) and acts on it.
+
 ## Defaults and classes
 
 Unruled copper comes out at the fab floor, and a pad no relief rule matches joins its pour solid. Write only the defaults the board needs above the floor, each with its margin's source: `design_constraint(IsTrace).trace_width(w)`, `design_constraint(IsCopper, IsCopper).clearance(c)`, `design_constraint(IsPad).thermal_relief(...)`, which matches every pad, so only a higher-priority direct connect joins one solid (`layout_default_rules`).
@@ -80,6 +84,7 @@ The coplanar cap: a board-wide clearance wider than a coplanar line's gap widens
 | Edge; slots, cutouts, drills | `(IsBoardEdge, AnyObject)`; `(IsHole, AnyObject)`, at protection rungs (`layout_edge_and_cutout`) |
 
 - `IsHole` matches via drills: a hole rule wider than a via's pad pulls pours back from every other-net via. A plated through-hole pad's drill is untested (`layout_edge_and_cutout`): measure it or list it open.
+- Holding a bundle to a board edge so ground takes the rest: [`jitx-code-layout`, routes along an edge](../jitx-code-layout/SKILL.md#routes-along-an-edge).
 - Why a pour comes back `Empty`: [`jitx-code-layout`, pours](../jitx-code-layout/SKILL.md#copper-pours-and-keepouts).
 
 A heavy copper layer needs wider traces and gaps (`layout_heavy_copper_layer`). Cite the stackup row whose copper makes it heavy; `heavy_layer_index(current.substrate)` finds it, `OnLayer(i)` selects it, `OnLayer.internal()` matches every inner layer. A floor at 1 loses, unreported, to every rule at 2 or above, so `heavy_layer_rules(layer, min_width, min_clearance, trace_to_pour, class_rules, exclude=...)` returns the floors plus a copy at 3, at the floor, of each rule passed whose value is below it: every `trace_width` and two-condition `clearance` at 2 or 3 whose first condition is one tag. An escape, protection or pad-side rule at 3 or above on that layer meets the floor itself, or is an open item.
@@ -108,6 +113,27 @@ A via fence keeps fields in and gives a line's ground a short return.
 - A `KeepOut(via=True)` over a fence removes its vias, unreported: space other copper with a tag clearance.
 - A fence pitch below one via pad thins unreported, and below `min_stitch_pitch` the fab cannot drill it: check the pitch.
 - Count with `fence_count_range` per outline row and `straight_run_fence_sites` per side per row of a straight run, and assert that count, not that vias exist; identify fence vias by position on the derived row, not a distance band.
+
+## Teardrops
+
+A teardrop widens a trace where it lands, so a drill off centre still leaves copper at the joint. Add `jitxlib-teardrops` to the project's `dependencies`, then the rules (lengths here are examples):
+
+```python
+from jitxlib.teardrops import TeardropConstraint
+
+self.via_drops = design_constraint(IsTrace, IsVia).effect(TeardropConstraint(max_length=0.4))
+self.pad_drops = design_constraint(IsTrace, IsPad).effect(TeardropConstraint(max_length=0.3))
+self.power_drops = design_constraint(PowerTag() & IsTrace, IsVia, priority=2).effect(
+    TeardropConstraint(length_pad_ratio=1.5, max_length=1.0)
+)
+self.no_drops = design_constraint(IsTrace, FinePitchTag(), priority=5).effect(TeardropConstraint(enabled=False))
+```
+
+- Put the trace condition first. A two-condition rule beats every one-condition rule whatever the priorities, so override by tag, or turn off, with two conditions at a higher priority.
+- Length is `length_pad_ratio` (0.75) times the pad's width across the trace, or one trace width if larger, capped at `max_length`. To lengthen, raise the ratio, and the cap with it; `max_length` alone only shortens.
+- A trace wider than 0.9 of that pad width gets none (`filter_ratio`).
+- A teardrop follows the trace's entry: to enter a pad at its end, route through a point on the pad's axis past that end, [`route_point(pad, (x, y), layer, turns=[])`](../jitx-interactive-layout/references/api.md#route_point) or a `RoutePoint` in code.
+- Route in batches with a `sync` after each, then count the pours at the effect's `rank` (100), which no other pour may use, against the landings the rules cover. The count does not show a teardrop that touches another net: run `contacts` for that ([`jitx-interactive-layout`](../jitx-interactive-layout/SKILL.md#read-back-and-check-after-every-batch)).
 
 ## Routing structures by tag
 
